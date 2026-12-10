@@ -41,7 +41,7 @@ npx vercel env pull .env.vercel.production --environment=production  # Pull prod
 
 - All stats (W/L/T, leaderboard rankings, averages) computed at read time from raw score rows
 - Handicap differential stored per score record (computed at insert time, never changes)
-- Win/Loss/Tie auto-calculated by grouping scores by round_date (lowest score wins)
+- Win/Loss/Tie auto-calculated by grouping scores by round_date + course (lowest score wins). From 2027-01-01, replays of a nine on the same day are separate contests (`splitIntoRounds` in `src/lib/win-loss.ts`, using `created_at` to keep scores entered together in one round); earlier seasons keep one contest per day
 - Rendering split: `/` is ISR (5-min revalidate). `/leaderboard`, `/statistics`, `/players`, `/players/[slug]` read `searchParams.year` and are dynamic — every request hits the DB. Archive views are query-param variants of the same routes, not separate pages.
 - Score submission: POST /api/scores → validates player IDs exist → DB insert → `revalidatePath("/", "/leaderboard", "/statistics", "/players", "/players/{slug}")`. Archive views are dynamic so don't need extra revalidation regardless of which season the score belongs to.
 - `players.is_active` boolean (default `true`) gates whether a player appears in the Input Score picker; inactive players keep their historical scores and remain visible when an archived year is selected. Admins toggle via the edit form from `/admin/players`. Schema: `integer("is_active", { mode: "boolean" }).notNull().default(true)`

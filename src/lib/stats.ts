@@ -131,6 +131,7 @@ export async function getLeaderboardData(
       course: scores.course,
       score: scores.score,
       handicapDiff: scores.handicapDiff,
+      createdAt: scores.createdAt,
     })
     .from(scores)
     .where(seasonWhereClause(season));
@@ -233,6 +234,7 @@ export async function getPlayerProfile(
       course: scores.course,
       score: scores.score,
       handicapDiff: scores.handicapDiff,
+      createdAt: scores.createdAt,
     })
     .from(scores)
     .where(seasonWhereClause(season));
@@ -349,6 +351,7 @@ export async function getPlayerHistory(
       tee: scores.tee,
       score: scores.score,
       handicapDiff: scores.handicapDiff,
+      createdAt: scores.createdAt,
     })
     .from(scores)
     .where(seasonWhereClause(season));
@@ -537,6 +540,7 @@ export async function getScoresForExport() {
       tee: scores.tee,
       score: scores.score,
       handicapDiff: scores.handicapDiff,
+      createdAt: scores.createdAt,
     })
     .from(scores)
     .orderBy(asc(scores.roundDate));

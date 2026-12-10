@@ -68,7 +68,7 @@ const RULES_SECTIONS = [
       },
       {
         name: "Match Results",
-        text: "Win, Loss, and Tie results are determined per round date \u2014 the lowest score among all players competing on a given date and course is awarded the win. Tied low scores result in a tie for all players involved.",
+        text: "Win, Loss, and Tie results are determined per round date \u2014 the lowest score among all players competing on a given date and course is awarded the win. Tied low scores result in a tie for all players involved. From the 2027 season, if the same nine is played more than once in a day, each round is decided separately.",
       },
       {
         name: "Tournament Tie-Break",
