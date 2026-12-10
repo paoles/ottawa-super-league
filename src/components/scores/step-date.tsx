@@ -2,6 +2,7 @@
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { todayInOttawa } from "@/lib/date";
 
 interface StepDateProps {
   value: string;
@@ -21,7 +22,7 @@ export function StepDate({ value, season, onChange }: StepDateProps) {
           value={value}
           onChange={(e) => onChange(e.target.value)}
           min={`${season}-01-01`}
-          max={new Date().toISOString().slice(0, 10)}
+          max={todayInOttawa()}
           className="text-base"
         />
         {value && !value.startsWith(`${season}-`) && (

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
+import { isUniqueViolation } from "@/lib/db/errors";
 import { players } from "@/lib/db/schema";
 import { asc } from "drizzle-orm";
 import { publicPlayerCreateSchema } from "@/lib/validations";
@@ -46,7 +47,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ id: result[0].id, name: result[0].name });
   } catch (error: unknown) {
-    if (error instanceof Error && error.message.includes("UNIQUE")) {
+    if (isUniqueViolation(error)) {
       return NextResponse.json(
         { error: "A player with this name already exists" },
         { status: 409 }

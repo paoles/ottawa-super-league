@@ -91,7 +91,7 @@ npx vercel env pull .env.vercel.production --environment=production  # Pull prod
 - **In `.env.local`**: escape `$` as `\$` in the hash value (Next.js interpolates `$` otherwise)
 - **On Vercel**: paste the raw hash with plain `$` signs — no escaping needed
 - Generate hash: `npx tsx scripts/hash-password.ts "yourpassword"` — prints both raw and escaped versions
-- Middleware (`src/middleware.ts`) protects `/admin/*` and `/api/admin/*` (except `/admin/login`)
+- Middleware (`src/middleware.ts`) protects `/admin/*` and `/api/admin/*` (except `/admin/login`); every admin API handler also calls `isAuthenticated()` itself, so middleware is never the only lock
 - Admin layout (`src/app/admin/layout.tsx`) is a client component — hides nav on `/admin/login`
 - Session cookie set directly on `NextResponse` in the login route handler (not via `cookies()` from next/headers)
 - Admin routes: `/admin` (dashboard with CSV export buttons), `/admin/players` (CRUD), `/admin/scores` (edit/delete), `/admin/season` (end / reopen / start season)
@@ -157,7 +157,8 @@ Handicap formula: `(Score - CR) * 113 / Slope`
 - Players with <10 GP are shown but unranked (rank displays as "—")
 - "(Social)" is an admin-managed tag; social players are ranked the same as regular players
 - "Active" is an admin-managed per-player flag; controls visibility in the Input Score picker only. Does **not** affect leaderboard/stats/archive pages (those still use score presence). Manually re-toggled each season; new players created from the public score form are Active + Social by default
-- Unique constraint: one score per player per course per date
+- A player can have several scores for the same course and date (a nine can be replayed, even with identical scores), so there is **no** unique constraint. POST `/api/scores` returns 409 with `existing: {name, score}[]` when one is already there; the form asks "Is this another round?" and resubmits with `allowRepeat: true`
+- "Today" is always `todayInOttawa()` (`src/lib/date.ts`), never `toISOString()` (UTC rolls over in the evening); POST `/api/scores` rejects future dates
 
 ## Conventions
 

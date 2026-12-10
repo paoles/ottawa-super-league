@@ -2,9 +2,10 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { scores, players } from "@/lib/db/schema";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { scoreSubmissionSchema } from "@/lib/validations";
 import { calculateHandicapDiff } from "@/lib/handicap";
+import { todayInOttawa } from "@/lib/date";
 import { getSeasonFromDate } from "@/lib/season";
 import { readSeasonState } from "@/lib/season-state";
 import type { Course, Tee } from "@/lib/constants";
@@ -21,7 +22,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const { roundDate, course, players: playerEntries } = parsed.data;
+    const { roundDate, course, players: playerEntries, allowRepeat } = parsed.data;
 
     const { activeSeason, isOpen } = await readSeasonState();
     if (!isOpen) {
@@ -33,6 +34,13 @@ export async function POST(request: Request) {
     if (getSeasonFromDate(roundDate) !== activeSeason) {
       return NextResponse.json(
         { error: `Only ${activeSeason} rounds can be submitted.` },
+        { status: 400 }
+      );
+    }
+
+    if (roundDate > todayInOttawa()) {
+      return NextResponse.json(
+        { error: "The round date can't be in the future." },
         { status: 400 }
       );
     }
@@ -54,29 +62,46 @@ export async function POST(request: Request) {
       }
     }
 
-    const inserted: number[] = [];
+    // Playing the same nine twice in a day is legitimate, even with identical
+    // scores, so a repeat is confirmed with the user and never rejected outright.
+    if (!allowRepeat) {
+      const existing = await db
+        .select({ name: players.name, score: scores.score })
+        .from(scores)
+        .innerJoin(players, eq(scores.playerId, players.id))
+        .where(
+          and(
+            eq(scores.roundDate, roundDate),
+            eq(scores.course, course),
+            inArray(scores.playerId, playerIds)
+          )
+        );
+      if (existing.length > 0) {
+        return NextResponse.json(
+          { error: "Scores already entered for this course and date.", existing },
+          { status: 409 }
+        );
+      }
+    }
 
-    for (const entry of playerEntries) {
-      const hdcp = calculateHandicapDiff(
-        entry.score,
-        course as Course,
-        entry.tee as Tee
-      );
-
-      const result = await db
-        .insert(scores)
-        .values({
+    // One statement, so a group is saved completely or not at all.
+    const inserted = await db
+      .insert(scores)
+      .values(
+        playerEntries.map((entry) => ({
           playerId: entry.playerId,
           roundDate,
           course,
           tee: entry.tee,
           score: entry.score,
-          handicapDiff: hdcp,
-        })
-        .returning({ id: scores.id });
-
-      inserted.push(result[0].id);
-    }
+          handicapDiff: calculateHandicapDiff(
+            entry.score,
+            course as Course,
+            entry.tee as Tee
+          ),
+        }))
+      )
+      .returning({ id: scores.id });
 
     // Revalidate live (no-query-param) ISR pages. Archive views read
     // searchParams and render dynamically, so no extra paths needed.

@@ -6,6 +6,9 @@ import { ScoreForm } from "@/components/scores/score-form";
 import { getSeasonState } from "@/lib/season-state";
 import type { Metadata } from "next";
 
+// Rendered per request so the default date and score suggestions are current.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Input Score",
 };

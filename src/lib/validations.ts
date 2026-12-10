@@ -12,7 +12,13 @@ export const scoreSubmissionSchema = z.object({
       })
     )
     .min(1, "At least one player is required")
-    .max(4, "Maximum 4 players per group"),
+    .max(4, "Maximum 4 players per group")
+    .refine(
+      (entries) => new Set(entries.map((e) => e.playerId)).size === entries.length,
+      "Each player can only be entered once"
+    ),
+  // Set once the user confirms this is another round on the same nine that day.
+  allowRepeat: z.boolean().optional(),
 });
 
 export type ScoreSubmission = z.infer<typeof scoreSubmissionSchema>;

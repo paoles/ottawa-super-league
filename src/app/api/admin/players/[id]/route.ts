@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
+import { isAuthenticated } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { isUniqueViolation } from "@/lib/db/errors";
 import { players, scores } from "@/lib/db/schema";
 import { eq, count } from "drizzle-orm";
 import { playerUpdateSchema } from "@/lib/validations";
@@ -13,6 +15,10 @@ export async function PUT(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  if (!(await isAuthenticated())) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   try {
     const { id } = await params;
     const playerId = parseInt(id, 10);
@@ -65,7 +71,7 @@ export async function PUT(
 
     return NextResponse.json({ success: true, slug: newSlug });
   } catch (error: unknown) {
-    if (error instanceof Error && error.message.includes("UNIQUE")) {
+    if (isUniqueViolation(error)) {
       return NextResponse.json(
         { error: "A player with this name already exists" },
         { status: 409 }
@@ -80,6 +86,10 @@ export async function DELETE(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  if (!(await isAuthenticated())) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   try {
     const { id } = await params;
     const playerId = parseInt(id, 10);

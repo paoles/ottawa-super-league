@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { Download } from "lucide-react";
+import { todayInOttawa } from "@/lib/date";
 
 interface CsvExportButtonProps {
   type: "scores" | "leaderboard";
@@ -22,7 +23,7 @@ export function CsvExportButton({
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `osl-${type}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `osl-${type}-${todayInOttawa()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }

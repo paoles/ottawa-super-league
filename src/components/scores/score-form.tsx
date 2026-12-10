@@ -1,10 +1,21 @@
 "use client";
 
 import React, { useState } from "react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { toast } from "sonner";
 import { type Course, type Tee } from "@/lib/constants";
+import { todayInOttawa } from "@/lib/date";
 import { Check, ChevronLeft, Loader2 } from "lucide-react";
 import { StepDate } from "./step-date";
 import { StepCourse } from "./step-course";
@@ -33,10 +44,12 @@ export function ScoreForm({ players: initialPlayers, season }: ScoreFormProps) {
   const [step, setStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  // Scores already saved for this group, course and date, awaiting confirmation.
+  const [existing, setExisting] = useState<{ name: string; score: number }[] | null>(null);
   const [players, setPlayers] = useState<PlayerOption[]>(initialPlayers);
 
   const [formData, setFormData] = useState<FormData>({
-    roundDate: new Date().toISOString().slice(0, 10),
+    roundDate: todayInOttawa(),
     course: null,
     tees: new Map(),
     selectedPlayers: [],
@@ -63,7 +76,7 @@ export function ScoreForm({ players: initialPlayers, season }: ScoreFormProps) {
     }
   }
 
-  async function handleSubmit() {
+  async function handleSubmit(allowRepeat = false) {
     if (!formData.course) return;
 
     setSubmitting(true);
@@ -71,6 +84,7 @@ export function ScoreForm({ players: initialPlayers, season }: ScoreFormProps) {
       const payload = {
         roundDate: formData.roundDate,
         course: formData.course,
+        allowRepeat,
         players: formData.selectedPlayers.map((p) => ({
           playerId: p.id,
           score: formData.scores.get(p.id)!,
@@ -86,6 +100,10 @@ export function ScoreForm({ players: initialPlayers, season }: ScoreFormProps) {
 
       if (!res.ok) {
         const err = await res.json();
+        if (Array.isArray(err.existing)) {
+          setExisting(err.existing);
+          return;
+        }
         throw new Error(err.error || "Submission failed");
       }
 
@@ -100,7 +118,7 @@ export function ScoreForm({ players: initialPlayers, season }: ScoreFormProps) {
 
   function handleReset() {
     setFormData({
-      roundDate: new Date().toISOString().slice(0, 10),
+      roundDate: todayInOttawa(),
       course: null,
       tees: new Map(),
       selectedPlayers: [],
@@ -272,12 +290,36 @@ export function ScoreForm({ players: initialPlayers, season }: ScoreFormProps) {
             Next
           </Button>
         ) : (
-          <Button onClick={handleSubmit} disabled={submitting}>
+          <Button onClick={() => handleSubmit()} disabled={submitting}>
             {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Submit Scores
           </Button>
         )}
       </div>
+
+      <AlertDialog
+        open={existing !== null}
+        onOpenChange={(open) => {
+          if (!open) setExisting(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Is this another round?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {formData.course} on {formData.roundDate} already has{" "}
+              {existing?.map((s) => `${s.name} (${s.score})`).join(", ")}. If you
+              played {formData.course} again that day, add this as another round.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Don&apos;t add</AlertDialogCancel>
+            <AlertDialogAction onClick={() => handleSubmit(true)}>
+              Add another round
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
