@@ -3,7 +3,7 @@ import { BookOpen } from "lucide-react";
 import { StatisticsClient } from "@/components/statistics/statistics-client";
 import { YearDropdown } from "@/components/seasons/year-dropdown";
 import { getScoreTrends, getCourseBreakdowns, getLeagueYearlyAverages, getTopRoundsAllTime } from "@/lib/stats";
-import { ACTIVE_SEASON, resolveSeasonParam } from "@/lib/season";
+import { resolveSeasonParam } from "@/lib/season-state";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -16,7 +16,7 @@ export default async function StatisticsPage({
   searchParams: Promise<{ year?: string }>;
 }) {
   const { year } = await searchParams;
-  const season = resolveSeasonParam(year);
+  const { season, isActive } = await resolveSeasonParam(year);
 
   const [trends, courseBreakdowns, yearlyAverages, allTimeTopRounds] = await Promise.all([
     getScoreTrends(season),
@@ -25,7 +25,7 @@ export default async function StatisticsPage({
     getTopRoundsAllTime(5),
   ]);
 
-  const playersHref = season === ACTIVE_SEASON ? "/players" : `/players?year=${season}`;
+  const playersHref = isActive ? "/players" : `/players?year=${season}`;
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">

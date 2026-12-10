@@ -15,6 +15,7 @@ import type { PlayerOption } from "@/types";
 
 interface ScoreFormProps {
   players: PlayerOption[];
+  season: number;
 }
 
 export interface FormData {
@@ -28,7 +29,7 @@ export interface FormData {
 const TOTAL_STEPS = 5;
 const STEP_LABELS = ["Date", "Course", "Players", "Scores", "Review"];
 
-export function ScoreForm({ players: initialPlayers }: ScoreFormProps) {
+export function ScoreForm({ players: initialPlayers, season }: ScoreFormProps) {
   const [step, setStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -45,7 +46,7 @@ export function ScoreForm({ players: initialPlayers }: ScoreFormProps) {
   function canAdvance(): boolean {
     switch (step) {
       case 1:
-        return !!formData.roundDate;
+        return formData.roundDate.startsWith(`${season}-`);
       case 2:
         return !!formData.course;
       case 3:
@@ -180,6 +181,7 @@ export function ScoreForm({ players: initialPlayers }: ScoreFormProps) {
           {step === 1 && (
             <StepDate
               value={formData.roundDate}
+              season={season}
               onChange={(date) =>
                 setFormData((d) => ({ ...d, roundDate: date }))
               }

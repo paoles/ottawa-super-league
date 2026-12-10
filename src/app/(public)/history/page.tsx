@@ -14,6 +14,7 @@ const PAST_SEASONS: PastSeason[] = [
 ];
 
 const tourChampions = [
+  { year: 2026, name: "Kevin Slack", src: "/winners/summer%20tour/2026.jpg" },
   { year: 2025, name: "Justin vanBergen-Sciuk", src: "/winners/summer%20tour/2025.png" },
   { year: 2024, name: "Kevin Slack", src: "/winners/summer%20tour/2024.png" },
   { year: 2023, name: "Kevin Slack", src: "/winners/summer%20tour/2023.png" },

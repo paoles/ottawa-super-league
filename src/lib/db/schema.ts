@@ -28,3 +28,11 @@ export const scores = sqliteTable("scores", {
     .notNull()
     .default(sql`(current_timestamp)`),
 });
+
+// One row per season. The newest year is the active season; `endedAt` is null
+// while it is accepting scores.
+export const seasons = sqliteTable("seasons", {
+  year: integer("year").primaryKey(),
+  endedAt: text("ended_at"),
+  commissionerId: integer("commissioner_id").references(() => players.id),
+});

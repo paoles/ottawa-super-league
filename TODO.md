@@ -6,7 +6,6 @@
 - [ ] Set up DNS for OttawaSuperLeague.VIP
 
 ## Backlog
-- [ ] Season management (archive/new season)
 - [ ] Schedule / upcoming rounds page
 - [ ] Head-to-head player comparison tool
 - [ ] Rate limiting on admin login
@@ -15,6 +14,7 @@
 - [ ] Push notifications for new scores
 
 ## Done
+- [x] Season management: `/admin/season` ends, reopens and starts seasons (roster + commissioner); seasons stored in DB
 - [x] Per-player `is_active` flag: admin toggle on `/admin/players`, filters Input Score dropdown, keeps archive intact; public `/api/players` POST lets anyone add a new player (defaults Social + Active) from step 3 of the score form
 - [x] Homepage hero: Landscape.png background image with white/70 overlay behind OSL logo
 - [x] Player profile redesign: course filter pills, color-coded stats, course breakdown tiles, score distribution, sortable round history, back button, score history trendline

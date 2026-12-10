@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAuthenticated } from "@/lib/auth";
 import { getLeaderboardData, getScoresForExport } from "@/lib/stats";
+import { readSeasonState } from "@/lib/season-state";
 import { generateLeaderboardCsv, generateScoresCsv } from "@/lib/csv";
 
 export async function GET(request: Request) {
@@ -12,7 +13,8 @@ export async function GET(request: Request) {
   const type = searchParams.get("type");
 
   if (type === "leaderboard") {
-    const data = await getLeaderboardData();
+    const { activeSeason } = await readSeasonState();
+    const data = await getLeaderboardData(activeSeason);
     const csv = generateLeaderboardCsv(data);
 
     return new Response(csv, {

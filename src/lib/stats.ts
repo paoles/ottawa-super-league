@@ -3,7 +3,8 @@ import { players, scores } from "./db/schema";
 import { eq, asc, sql } from "drizzle-orm";
 import { computeWinLossTie } from "./win-loss";
 import { MIN_GAMES_FOR_RANK, COURSES } from "./constants";
-import { ACTIVE_SEASON, ARCHIVED_SEASONS, seasonWhereClause } from "./season";
+import { seasonWhereClause } from "./season";
+import { getSeasonState } from "./season-state";
 import type {
   LeaderboardRow,
   PlayerProfile,
@@ -20,15 +21,12 @@ export type YearlyAverage = {
   rounds: number;
 };
 
-const KNOWN_SEASONS: readonly number[] = [ACTIVE_SEASON, ...ARCHIVED_SEASONS]
-  .slice()
-  .sort((a, b) => a - b);
-
-function mergeYearlyAverages(
+async function mergeYearlyAverages(
   rows: { year: number; average: number; rounds: number }[]
-): YearlyAverage[] {
+): Promise<YearlyAverage[]> {
+  const { years } = await getSeasonState();
   const byYear = new Map(rows.map((r) => [r.year, r]));
-  return KNOWN_SEASONS.map((y) => {
+  return [...years].sort((a, b) => a - b).map((y) => {
     const r = byYear.get(y);
     return {
       year: y,
@@ -123,7 +121,7 @@ function median(values: number[]): number {
 }
 
 export async function getLeaderboardData(
-  season: number = ACTIVE_SEASON
+  season: number
 ): Promise<LeaderboardRow[]> {
   const allScores = await db
     .select({
@@ -215,7 +213,7 @@ export async function getLeaderboardData(
 
 export async function getPlayerProfile(
   slug: string,
-  season: number = ACTIVE_SEASON
+  season: number
 ): Promise<PlayerProfile | null> {
   const player = await db
     .select()
@@ -332,7 +330,7 @@ export async function getPlayerProfile(
 
 export async function getPlayerHistory(
   slug: string,
-  season: number = ACTIVE_SEASON
+  season: number
 ): Promise<PlayerRound[]> {
   const player = await db
     .select()
@@ -372,7 +370,7 @@ export async function getPlayerHistory(
 }
 
 export async function getScoreTrends(
-  season: number = ACTIVE_SEASON
+  season: number
 ): Promise<ScoreTrendPoint[]> {
   const allScores = await db
     .select({
@@ -397,7 +395,7 @@ export async function getScoreTrends(
 }
 
 export async function getCourseBreakdowns(
-  season: number = ACTIVE_SEASON
+  season: number
 ): Promise<CourseBreakdown[]> {
   const allScores = await db
     .select({
@@ -436,7 +434,7 @@ export async function getCourseBreakdowns(
 }
 
 export async function getScoreDistribution(
-  season: number = ACTIVE_SEASON
+  season: number
 ): Promise<DistributionBucket[]> {
   const allScores = await db
     .select({ score: scores.score })
@@ -466,7 +464,7 @@ export async function getScoreDistribution(
   return buckets.map((b) => ({ range: b.range, count: b.count }));
 }
 
-export async function getLeagueSummary(season: number = ACTIVE_SEASON) {
+export async function getLeagueSummary(season: number) {
   const allScores = await db
     .select({ playerId: scores.playerId, score: scores.score })
     .from(scores)
@@ -496,7 +494,7 @@ export async function getAllPlayerSlugs(): Promise<string[]> {
 }
 
 export async function getActivePlayerSlugs(
-  season: number = ACTIVE_SEASON
+  season: number
 ): Promise<string[]> {
   const result = await db
     .selectDistinct({ slug: players.slug })
@@ -506,7 +504,7 @@ export async function getActivePlayerSlugs(
   return result.map((r) => r.slug);
 }
 
-export async function getPlayersWithStats(season: number = ACTIVE_SEASON) {
+export async function getPlayersWithStats(season: number) {
   const leaderboard = await getLeaderboardData(season);
   const allPlayers = await db.select().from(players);
 

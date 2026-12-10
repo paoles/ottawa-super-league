@@ -1,7 +1,9 @@
 import { db } from "@/lib/db";
 import { players, scores } from "@/lib/db/schema";
 import { asc, eq } from "drizzle-orm";
+import Link from "next/link";
 import { ScoreForm } from "@/components/scores/score-form";
+import { getSeasonState } from "@/lib/season-state";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -9,6 +11,8 @@ export const metadata: Metadata = {
 };
 
 export default async function ScoresPage() {
+  const { activeSeason, isOpen } = await getSeasonState();
+
   const allPlayers = await db
     .select({ id: players.id, name: players.name })
     .from(players)
@@ -47,7 +51,24 @@ export default async function ScoresPage() {
         <div className="h-1 w-12 rounded-full bg-primary" />
         <div className="h-px flex-1 bg-gradient-to-l from-transparent to-primary/60" />
       </div>
-      <ScoreForm players={playersWithAvg} />
+      {isOpen ? (
+        <ScoreForm players={playersWithAvg} season={activeSeason} />
+      ) : (
+        <div className="rounded-xl border border-primary/20 bg-primary/5 px-6 py-10 text-center">
+          <p className="text-lg font-medium text-primary">
+            The {activeSeason} season is complete.
+          </p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Score entry will reopen when the {activeSeason + 1} season starts.
+          </p>
+          <Link
+            href="/leaderboard"
+            className="mt-5 inline-block rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            See the final standings
+          </Link>
+        </div>
+      )}
     </div>
   );
 }

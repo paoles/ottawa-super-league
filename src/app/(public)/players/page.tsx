@@ -3,11 +3,7 @@ import { BookOpen } from "lucide-react";
 import { PlayerCard } from "@/components/players/player-card";
 import { YearDropdown } from "@/components/seasons/year-dropdown";
 import { getPlayersWithStats } from "@/lib/stats";
-import { ACTIVE_SEASON, resolveSeasonParam } from "@/lib/season";
-import { SEASON_COMMISSIONERS } from "@/lib/constants";
-import { db } from "@/lib/db";
-import { players } from "@/lib/db/schema";
-import { eq } from "drizzle-orm";
+import { getCommissionerSlug, resolveSeasonParam } from "@/lib/season-state";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -20,24 +16,14 @@ export default async function PlayersPage({
   searchParams: Promise<{ year?: string }>;
 }) {
   const { year } = await searchParams;
-  const season = resolveSeasonParam(year);
+  const { season, isActive } = await resolveSeasonParam(year);
 
   const allPlayers = await getPlayersWithStats(season);
 
-  let commissionerSlug: string | undefined;
-  if (season === ACTIVE_SEASON) {
-    const rows = await db
-      .select({ slug: players.slug })
-      .from(players)
-      .where(eq(players.isCommissioner, true))
-      .limit(1);
-    commissionerSlug = rows[0]?.slug;
-  } else {
-    commissionerSlug = SEASON_COMMISSIONERS[season];
-  }
+  const commissionerSlug = await getCommissionerSlug(season);
 
   const sorted = [...allPlayers].sort((a, b) => a.name.localeCompare(b.name));
-  const hrefSuffix = season === ACTIVE_SEASON ? "" : `?year=${season}`;
+  const hrefSuffix = isActive ? "" : `?year=${season}`;
 
   const historyLink = (
     <div className="flex flex-wrap items-center justify-center gap-3">

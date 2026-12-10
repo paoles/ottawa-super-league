@@ -5,6 +5,8 @@ import { scores, players } from "@/lib/db/schema";
 import { eq, inArray } from "drizzle-orm";
 import { scoreSubmissionSchema } from "@/lib/validations";
 import { calculateHandicapDiff } from "@/lib/handicap";
+import { getSeasonFromDate } from "@/lib/season";
+import { readSeasonState } from "@/lib/season-state";
 import type { Course, Tee } from "@/lib/constants";
 
 export async function POST(request: Request) {
@@ -20,6 +22,20 @@ export async function POST(request: Request) {
     }
 
     const { roundDate, course, players: playerEntries } = parsed.data;
+
+    const { activeSeason, isOpen } = await readSeasonState();
+    if (!isOpen) {
+      return NextResponse.json(
+        { error: `The ${activeSeason} season has ended. Scores are closed until the next season starts.` },
+        { status: 409 }
+      );
+    }
+    if (getSeasonFromDate(roundDate) !== activeSeason) {
+      return NextResponse.json(
+        { error: `Only ${activeSeason} rounds can be submitted.` },
+        { status: 400 }
+      );
+    }
 
     // Validate all player IDs exist before inserting anything
     const playerIds = playerEntries.map((e) => e.playerId);

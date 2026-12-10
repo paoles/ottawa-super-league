@@ -3,18 +3,40 @@ import { db } from "@/lib/db";
 import { players, scores } from "@/lib/db/schema";
 import { count } from "drizzle-orm";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, BarChart3, Download } from "lucide-react";
+import { CalendarDays, Users, BarChart3, Download } from "lucide-react";
 import { CsvExportButton } from "@/components/shared/csv-export-button";
+import { getSeasonState } from "@/lib/season-state";
+
+export const dynamic = "force-dynamic";
 
 export default async function AdminDashboardPage() {
   const [playerCount] = await db.select({ value: count() }).from(players);
   const [scoreCount] = await db.select({ value: count() }).from(scores);
 
+  const { activeSeason, isOpen } = await getSeasonState();
+
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">Dashboard</h1>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Link href="/admin/season">
+          <Card className="transition-colors hover:border-primary/50">
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-sm font-medium text-muted-foreground">
+                Season
+              </CardTitle>
+              <CalendarDays className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold">{activeSeason}</div>
+              <p className="text-xs text-muted-foreground">
+                {isOpen ? "In progress" : "Ended — start the next season"}
+              </p>
+            </CardContent>
+          </Card>
+        </Link>
+
         <Link href="/admin/players">
           <Card className="transition-colors hover:border-primary/50">
             <CardHeader className="flex flex-row items-center justify-between pb-2">

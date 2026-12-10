@@ -22,7 +22,13 @@ export const playerCreateSchema = z.object({
   isSocial: z.boolean(),
   isActive: z.boolean(),
   isCommissioner: z.boolean(),
-  photoUrl: z.string().url("Invalid URL").optional().or(z.literal("")),
+  // Uploaded photos are site-relative ("/players/name.jpg"); full URLs also work.
+  photoUrl: z
+    .string()
+    .regex(/^\/(?!\/)\S+$/, "Enter a full URL or a path like /players/name.jpg")
+    .or(z.string().url("Enter a full URL or a path like /players/name.jpg"))
+    .or(z.literal(""))
+    .optional(),
 });
 
 export const playerUpdateSchema = playerCreateSchema;
@@ -30,6 +36,22 @@ export const playerUpdateSchema = playerCreateSchema;
 export const publicPlayerCreateSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters").max(100),
 });
+
+export const seasonActionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("end"), year: z.number().int() }),
+  z.object({ action: z.literal("reopen"), year: z.number().int() }),
+  z.object({
+    action: z.literal("start"),
+    year: z.number().int(),
+    commissionerId: z.number().int().positive(),
+    activePlayerIds: z
+      .array(z.number().int().positive())
+      .min(1, "Select at least one player"),
+  }),
+  z.object({ action: z.literal("cancel"), year: z.number().int() }),
+]);
+
+export type SeasonAction = z.infer<typeof seasonActionSchema>;
 
 export const scoreUpdateSchema = z.object({
   roundDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format"),

@@ -1,11 +1,7 @@
 import { notFound } from "next/navigation";
 import { PlayerProfileClient } from "@/components/players/player-profile-client";
 import { getPlayerProfile, getPlayerHistory, getPlayerYearlyAverages, getPlayerTopRoundsAllTime } from "@/lib/stats";
-import { db } from "@/lib/db";
-import { players } from "@/lib/db/schema";
-import { eq } from "drizzle-orm";
-import { ACTIVE_SEASON, resolveSeasonParam } from "@/lib/season";
-import { SEASON_COMMISSIONERS } from "@/lib/constants";
+import { getCommissionerSlug, getSeasonState, resolveSeasonParam } from "@/lib/season-state";
 import type { Metadata } from "next";
 
 export async function generateMetadata({
@@ -14,7 +10,8 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const profile = await getPlayerProfile(slug);
+  const { activeSeason } = await getSeasonState();
+  const profile = await getPlayerProfile(slug, activeSeason);
   return {
     title: profile?.name || "Player",
   };
@@ -28,7 +25,7 @@ export default async function PlayerProfilePage({
   searchParams: Promise<{ year?: string }>;
 }) {
   const [{ slug }, { year }] = await Promise.all([params, searchParams]);
-  const season = resolveSeasonParam(year);
+  const { season, isActive } = await resolveSeasonParam(year);
 
   const [profile, history, yearlyAverages, allTimeTopRounds] = await Promise.all([
     getPlayerProfile(slug, season),
@@ -39,19 +36,9 @@ export default async function PlayerProfilePage({
 
   if (!profile) notFound();
 
-  let commissionerSlug: string | undefined;
-  if (season === ACTIVE_SEASON) {
-    const rows = await db
-      .select({ slug: players.slug })
-      .from(players)
-      .where(eq(players.isCommissioner, true))
-      .limit(1);
-    commissionerSlug = rows[0]?.slug;
-  } else {
-    commissionerSlug = SEASON_COMMISSIONERS[season];
-  }
+  const commissionerSlug = await getCommissionerSlug(season);
 
-  const backHref = season === ACTIVE_SEASON ? "/players" : `/players?year=${season}`;
+  const backHref = isActive ? "/players" : `/players?year=${season}`;
 
   return (
     <PlayerProfileClient

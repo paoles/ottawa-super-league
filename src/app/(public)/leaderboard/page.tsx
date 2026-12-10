@@ -2,11 +2,7 @@ import { LeaderboardTable } from "@/components/leaderboard/leaderboard-table";
 import { LeaderboardCard } from "@/components/leaderboard/leaderboard-card";
 import { YearDropdown } from "@/components/seasons/year-dropdown";
 import { getLeaderboardData } from "@/lib/stats";
-import { ACTIVE_SEASON, resolveSeasonParam } from "@/lib/season";
-import { SEASON_COMMISSIONERS } from "@/lib/constants";
-import { db } from "@/lib/db";
-import { players } from "@/lib/db/schema";
-import { eq } from "drizzle-orm";
+import { getCommissionerSlug, resolveSeasonParam } from "@/lib/season-state";
 import Link from "next/link";
 import { BarChart2, BookOpen, User } from "lucide-react";
 
@@ -16,24 +12,14 @@ export default async function LeaderboardPage({
   searchParams: Promise<{ year?: string }>;
 }) {
   const { year } = await searchParams;
-  const season = resolveSeasonParam(year);
+  const { season, isActive, isOpen } = await resolveSeasonParam(year);
 
   const leaderboard = await getLeaderboardData(season);
 
-  let commissionerSlug: string | undefined;
-  if (season === ACTIVE_SEASON) {
-    const rows = await db
-      .select({ slug: players.slug })
-      .from(players)
-      .where(eq(players.isCommissioner, true))
-      .limit(1);
-    commissionerSlug = rows[0]?.slug;
-  } else {
-    commissionerSlug = SEASON_COMMISSIONERS[season];
-  }
+  const commissionerSlug = await getCommissionerSlug(season);
 
   const hasScores = leaderboard.some((r) => r.gp > 0);
-  const playerHrefSuffix = season === ACTIVE_SEASON ? "" : `?year=${season}`;
+  const playerHrefSuffix = isActive ? "" : `?year=${season}`;
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">
@@ -56,6 +42,12 @@ export default async function LeaderboardPage({
 
       {hasScores ? (
         <>
+          {isActive && !isOpen && (
+            <p className="mb-4 text-center text-sm text-muted-foreground">
+              The {season} season is complete — final standings.
+            </p>
+          )}
+
           {/* Desktop table */}
           <div className="hidden md:block">
             <LeaderboardTable data={leaderboard} commissionerSlug={commissionerSlug} playerHrefSuffix={playerHrefSuffix} />
@@ -75,7 +67,7 @@ export default async function LeaderboardPage({
               Click a player name to view their individual statistics
             </p>
             <Link
-              href={season === ACTIVE_SEASON ? "/statistics" : `/statistics?year=${season}`}
+              href={isActive ? "/statistics" : `/statistics?year=${season}`}
               className="flex items-center gap-2 rounded-full border border-primary/30 bg-primary/5 px-5 py-2 text-primary transition-colors hover:bg-primary/10"
             >
               <BarChart2 className="h-4 w-4" />

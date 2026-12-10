@@ -18,9 +18,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useState } from "react";
-import { ACTIVE_SEASON, ARCHIVED_SEASONS } from "@/lib/season";
-
-const ALL_YEARS = [ACTIVE_SEASON, ...ARCHIVED_SEASONS];
+import { useSeasons } from "@/components/seasons/season-provider";
 
 const NAV_LINKS = [
   { href: "/", label: "Home", yearAware: false },
@@ -39,12 +37,13 @@ const ABOUT_LINKS = [
 function HeaderInner() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const { activeSeason, years } = useSeasons();
   const [open, setOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
 
   const raw = searchParams.get("year");
   const parsed = raw ? parseInt(raw, 10) : NaN;
-  const yearSuffix = ALL_YEARS.includes(parsed) && parsed !== ACTIVE_SEASON ? `?year=${parsed}` : "";
+  const yearSuffix = years.includes(parsed) && parsed !== activeSeason ? `?year=${parsed}` : "";
 
   const navHref = (link: { href: string; yearAware: boolean }) =>
     link.yearAware ? link.href + yearSuffix : link.href;
