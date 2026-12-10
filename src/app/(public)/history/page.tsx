@@ -25,6 +25,7 @@ const tourChampions = [
 ];
 
 const mqChampions = [
+  { year: 2026, name: "Nico Paoletti", src: "/winners/mq%20invitational/2026.jpg" },
   { year: 2025, name: "Nico Paoletti", src: "/winners/mq%20invitational/2025.png" },
   { year: 2024, name: "Peter Carniglia", src: "/winners/mq%20invitational/2024.png" },
   { year: 2023, name: "Daniel Perry", src: "/winners/mq%20invitational/2023.png" },
