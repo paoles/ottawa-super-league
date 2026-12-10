@@ -8,10 +8,6 @@ interface ScoreRecord {
   createdAt: string;
 }
 
-// From this season on, replaying a nine on the same day is a separate contest.
-// Earlier seasons keep the results they were decided on.
-const SEPARATE_REPLAYS_FROM = "2027-01-01";
-
 export type Result = "W" | "L" | "T";
 
 /**
@@ -55,9 +51,7 @@ export function computeWinLossTie(
     groups.set(key, group);
   }
 
-  const contests = [...groups.values()].flatMap((group) =>
-    group[0].roundDate >= SEPARATE_REPLAYS_FROM ? splitIntoRounds(group) : [group]
-  );
+  const contests = [...groups.values()].flatMap(splitIntoRounds);
 
   for (const group of contests) {
     if (group.length === 1) {
