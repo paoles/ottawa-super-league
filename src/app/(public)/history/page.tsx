@@ -1,5 +1,9 @@
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Trophy } from "lucide-react";
 import Image from "next/image";
+import { getTournaments, type Champion } from "@/lib/champions";
+
+// Admin edits show up immediately; this only covers changes made outside the app.
+export const revalidate = 300;
 
 type PastSeason = { year: number; label: string; href: string };
 
@@ -13,64 +17,34 @@ const PAST_SEASONS: PastSeason[] = [
   { year: 2019, label: "2019", href: "https://docs.google.com/spreadsheets/d/1zJhJokpshlhFSN0zX9gyqpR1MelB50LzgmtvmrPA2V8/edit?usp=sharing" },
 ];
 
-const tourChampions = [
-  { year: 2026, name: "Kevin Slack", src: "/winners/summer%20tour/2026.jpg" },
-  { year: 2025, name: "Justin vanBergen-Sciuk", src: "/winners/summer%20tour/2025.png" },
-  { year: 2024, name: "Kevin Slack", src: "/winners/summer%20tour/2024.png" },
-  { year: 2023, name: "Kevin Slack", src: "/winners/summer%20tour/2023.png" },
-  { year: 2022, name: "Kevin Slack", src: "/winners/summer%20tour/2022.png" },
-  { year: 2021, name: "Luke Janisse", src: "/winners/summer%20tour/2021.png" },
-  { year: 2020, name: "Rod Archer", src: "/winners/summer%20tour/2020.png" },
-  { year: 2019, name: "Gavin Bradley", src: "/winners/summer%20tour/2019.png" },
-];
-
-const mqChampions = [
-  { year: 2026, name: "Nico Paoletti", src: "/winners/mq%20invitational/2026.jpg" },
-  { year: 2025, name: "Nico Paoletti", src: "/winners/mq%20invitational/2025.png" },
-  { year: 2024, name: "Peter Carniglia", src: "/winners/mq%20invitational/2024.png" },
-  { year: 2023, name: "Daniel Perry", src: "/winners/mq%20invitational/2023.png" },
-  { year: 2022, name: "Blair Watson", src: "/winners/mq%20invitational/2022.png" },
-  { year: 2021, name: "Nico Paoletti", src: "/winners/mq%20invitational/2021.png" },
-  { year: 2020, name: "Luke Janisse", src: "/winners/mq%20invitational/2020.png" },
-];
-
-const osChampions = [
-  { year: 2026, name: "Ryan Woolcock & David Monk", src: "/winners/os%20classic/2026.jpeg" },
-  { year: 2025, name: "Kevin Slack & Peter Carniglia", src: "/winners/os%20classic/2025.png" },
-];
-
-function SectionDivider() {
-  return (
-    <div className="mx-auto mt-2 mb-6 flex items-center gap-3">
-      <div className="h-px flex-1 bg-gradient-to-r from-transparent to-primary/60" />
-      <div className="h-1 w-8 rounded-full bg-primary" />
-      <div className="h-px flex-1 bg-gradient-to-l from-transparent to-primary/60" />
-    </div>
-  );
-}
-
 function ChampionCard({
   name,
   year,
-  src,
+  photoUrl,
   priority = false,
 }: {
   name: string;
   year: number;
-  src: string;
+  photoUrl: string | null;
   priority?: boolean;
 }) {
   return (
     <div className="group overflow-hidden rounded-2xl bg-white shadow-md transition-shadow duration-300 hover:shadow-xl dark:bg-card">
       <div className="relative aspect-square">
-        <Image
-          src={src}
-          alt={name + " (" + year + ")"}
-          fill
-          priority={priority}
-          className="object-cover object-top transition-transform duration-300 group-hover:scale-105"
-          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-        />
+        {photoUrl ? (
+          <Image
+            src={photoUrl}
+            alt={name + " (" + year + ")"}
+            fill
+            priority={priority}
+            className="object-cover object-top transition-transform duration-300 group-hover:scale-105"
+            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+          />
+        ) : (
+          <div className="flex h-full items-center justify-center bg-primary/5">
+            <Trophy className="h-12 w-12 text-primary/30" />
+          </div>
+        )}
       </div>
       <div className="px-3 py-2.5 text-center">
         <p className="text-sm font-semibold text-foreground">{name}</p>
@@ -85,7 +59,7 @@ function ChampionSection({
   champions,
 }: {
   title: string;
-  champions: { year: number; name: string; src: string }[];
+  champions: Champion[];
 }) {
   return (
     <section className="mt-14">
@@ -98,14 +72,22 @@ function ChampionSection({
 
 <div className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
         {champions.map((c, i) => (
-          <ChampionCard key={c.year + "-" + c.name} priority={i < 2} {...c} />
+          <ChampionCard
+            key={c.id}
+            name={c.name}
+            year={c.year}
+            photoUrl={c.photoUrl}
+            priority={i < 2}
+          />
         ))}
       </div>
     </section>
   );
 }
 
-export default function HistoryPage() {
+export default async function HistoryPage() {
+  const tournaments = await getTournaments();
+
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 pb-16">
       <h1
@@ -143,9 +125,9 @@ export default function HistoryPage() {
         </div>
       </div>
 
-      <ChampionSection title="Tour Champions" champions={tourChampions} />
-      <ChampionSection title="M.Q. Invitational Champions" champions={mqChampions} />
-      <ChampionSection title="O.S. Classic Champions" champions={osChampions} />
+      {tournaments.map((t) => (
+        <ChampionSection key={t.name} title={`${t.name} Champions`} champions={t.champions} />
+      ))}
     </div>
   );
 }

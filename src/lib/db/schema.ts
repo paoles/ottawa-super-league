@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, real } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, real, blob } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
 
 export const players = sqliteTable("players", {
@@ -35,4 +35,20 @@ export const seasons = sqliteTable("seasons", {
   year: integer("year").primaryKey(),
   endedAt: text("ended_at"),
   commissionerId: integer("commissioner_id").references(() => players.id),
+});
+
+// `tournament` is the display name; the history page titles each section
+// "{tournament} Champions". `name` holds both players for pairs events.
+export const champions = sqliteTable("champions", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  tournament: text("tournament").notNull(),
+  year: integer("year").notNull(),
+  name: text("name").notNull(),
+  photoUrl: text("photo_url"),
+});
+
+// JPEGs uploaded from /admin/champions, served by /champion-photos/[id].
+export const championPhotos = sqliteTable("champion_photos", {
+  id: text("id").primaryKey(),
+  data: blob("data", { mode: "buffer" }).notNull(),
 });

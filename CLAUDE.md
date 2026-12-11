@@ -24,6 +24,7 @@ npx tsx scripts/hash-password.ts "password"  # Generate bcrypt hash for .env.loc
 npx tsx scripts/migrate-add-is-active.ts        # Idempotent ALTER — reads TURSO_* from env (pattern for future migrations)
 npx tsx scripts/migrate-add-is-commissioner.ts  # Idempotent ALTER + sets Nico as commissioner
 npx tsx scripts/migrate-add-seasons.ts          # Idempotent — creates `seasons`, records 2023–2026 as ended
+npx tsx scripts/migrate-add-champions.ts       # Idempotent — creates `champions` + `champion_photos`, adds the original winners
 npx vercel env pull .env.vercel.production --environment=production  # Pull prod env vars (file is gitignored; rm when done)
 ```
 
@@ -94,8 +95,9 @@ npx vercel env pull .env.vercel.production --environment=production  # Pull prod
 - Middleware (`src/middleware.ts`) protects `/admin/*` and `/api/admin/*` (except `/admin/login`); every admin API handler also calls `isAuthenticated()` itself, so middleware is never the only lock
 - Admin layout (`src/app/admin/layout.tsx`) is a client component — hides nav on `/admin/login`
 - Session cookie set directly on `NextResponse` in the login route handler (not via `cookies()` from next/headers)
-- Admin routes: `/admin` (dashboard with CSV export buttons), `/admin/players` (CRUD), `/admin/scores` (edit/delete), `/admin/season` (end / reopen / start season)
+- Admin routes: `/admin` (dashboard with CSV export buttons), `/admin/players` (CRUD), `/admin/scores` (edit/delete), `/admin/season` (end / reopen / start season), `/admin/champions` (tournament winners + photos)
 - Admin API: POST `/api/admin/players`, PUT/DELETE `/api/admin/players/[id]`, PUT/DELETE `/api/admin/scores/[id]`
+- **Champions**: `ChampionManager` → POST `/api/admin/champions`, PUT/DELETE `/api/admin/champions/[id]` (form data, optional `photo`). `champions.tournament` is free text, so a new tournament is just a new name. The browser shrinks photos to a 1200px JPEG (`src/lib/resize-photo.ts`); they are stored in `champion_photos` and served by `/champion-photos/[id]` with a new id per upload (cached forever). `photo_url` may also be a `/winners/...` file in `/public`, or null (trophy placeholder)
 - Player delete blocked if player has scores (409 Conflict)
 - Score edit recalculates handicap differential automatically
 - Admin Players list (`src/app/admin/players/page.tsx`): compact table with Name / GP / Edit·Delete columns; no inline Active toggle. Name cell shows circle pills: gold **C** (`border-yellow-400 text-yellow-500`) for commissioner, green **S** (`border-primary/40 bg-primary/10 text-primary`) for Social, muted **×** icon (`border-muted-foreground/30 bg-muted`) for inactive. Inactive rows render at `opacity-60`. Active/Commissioner toggled via edit form only.
@@ -251,10 +253,10 @@ Handicap formula: `(Score - CR) * 113 / Slope`
 ## History Page Design
 
 - Route: `/history`
-- Static page (no DB) — all champion data hardcoded in `page.tsx`
-- Winner images: `/public/winners/{tournament}/{year}.png` (URL-encoded: `%20` for spaces) — extension is per-entry in the data array, not assumed (e.g. O.S. Classic 2026 is `2026.jpeg`, not `.png`)
+- Champions come from the `champions` table via `getTournaments()` (`src/lib/champions.ts`), edited at `/admin/champions`; ISR, revalidated on every edit
+- Winners up to 2026 use files in `/public/winners/` — keep them; later ones are uploaded through admin
 - **Data Archive Links** (immediately below heading/divider): "Data Archive Links" muted caption + pill grid 2025–2019 in two rows (4 on top: 2025–2022, 3 on bottom: 2021–2019). `PAST_SEASONS` entries are all external `<a target="_blank">` to original Google resources (bordered pill with `ExternalLink` icon) — 2025 → `sites.google.com/view/ottawasuperleague/home`, 2024–2019 → their respective Google Sheets. The internal archive is reached via the year dropdown on `/leaderboard`, `/statistics`, `/players` — no Browse Archive pill on this page.
-- Three sections: **Tour Champions** (2019–2026) · **M.Q. Invitational Champions** (2020–2026) · **O.S. Classic Champions** (2025–2026); O.S. Classic is a pairs event (`name` holds both players, e.g. "Ryan Woolcock & David Monk")
+- One section per tournament, titled `{tournament} Champions`: Tour, M.Q. Invitational, O.S. Classic, then any others by name; O.S. Classic is a pairs event (`name` holds both players, e.g. "Ryan Woolcock & David Monk")
 - Section heading: Dancing Script `text-3xl font-bold text-foreground` (no green divider under sections)
 - `ChampionCard`: `rounded-2xl overflow-hidden`, square `aspect-square`, `next/image` with `fill object-cover object-top`; caption bar below with name (`text-sm font-semibold`) + year (`text-xs text-muted-foreground`); hover: `group-hover:scale-105` zoom + shadow lift
 - Grid: `grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4`; `mt-5` between heading and grid

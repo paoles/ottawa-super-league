@@ -65,3 +65,13 @@ export const scoreUpdateSchema = z.object({
   tee: z.enum(["White", "Blue"]),
   score: z.number().int().min(20).max(90),
 });
+
+// Sent as form data alongside the optional photo, so the year arrives as text.
+export const championSchema = z.object({
+  tournament: z.string().trim().min(2, "Enter the tournament name").max(60),
+  year: z
+    .string()
+    .regex(/^20\d{2}$/, "Enter a four-digit year")
+    .transform(Number),
+  name: z.string().trim().min(2, "Enter the winner's name").max(100),
+});

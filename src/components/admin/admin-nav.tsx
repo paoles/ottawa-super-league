@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { CalendarDays, Users, BarChart3, LayoutDashboard, LogOut } from "lucide-react";
+import { CalendarDays, Users, BarChart3, LayoutDashboard, LogOut, Trophy } from "lucide-react";
 import { toast } from "sonner";
 
 const NAV_ITEMS = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
   { href: "/admin/players", label: "Players", icon: Users },
   { href: "/admin/scores", label: "Scores", icon: BarChart3 },
+  { href: "/admin/champions", label: "Champions", icon: Trophy },
   { href: "/admin/season", label: "Season", icon: CalendarDays },
 ];
 
