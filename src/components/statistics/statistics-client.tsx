@@ -247,11 +247,11 @@ export function StatisticsClient({
       )}
 
       {/* Season Averages by Year + Top 5 */}
-      <div className="flex flex-col gap-5 lg:flex-row">
-        <Panel title="Season Averages by Year" className="lg:flex-1">
+      <div className="flex flex-col gap-5 md:flex-row">
+        <Panel title="Season Averages by Year" className="md:flex-1">
           <YearlyAveragesChart data={yearlyAverages} selectedYear={selectedYear} />
         </Panel>
-        <Panel title="Top 5 Best Rounds" className="lg:flex-[2]">
+        <Panel title="Top 5 Best Rounds" className="md:flex-[2]">
           <div className="grid gap-6 sm:grid-cols-2">
             <TopRoundsTable
               heading={`${selectedYear}${courseSuffix}`}

@@ -250,9 +250,10 @@ async function buildLeaderboard(where: SQL | undefined): Promise<LeaderboardRow[
   return rows;
 }
 
+/** `season` null = every season (the profile's All view); rank is then the career rank. */
 export async function getPlayerProfile(
   slug: string,
-  season: number
+  season: number | null
 ): Promise<PlayerProfile | null> {
   const player = await db
     .select()
@@ -275,7 +276,7 @@ export async function getPlayerProfile(
       createdAt: scores.createdAt,
     })
     .from(scores)
-    .where(seasonWhereClause(season));
+    .where(season === null ? undefined : seasonWhereClause(season));
 
   const wlt = computeWinLossTie(allScores);
 
@@ -317,7 +318,7 @@ export async function getPlayerProfile(
     else if (result === "T") ties++;
   }
 
-  const leaderboard = await getLeaderboardData(season);
+  const leaderboard = await buildLeaderboard(season === null ? undefined : seasonWhereClause(season));
   const playerRow = leaderboard.find((r) => r.playerId === p.id);
   const rank = playerRow?.rank ?? null;
 
@@ -368,9 +369,10 @@ export async function getPlayerProfile(
   };
 }
 
+/** `season` null = every season. */
 export async function getPlayerHistory(
   slug: string,
-  season: number
+  season: number | null
 ): Promise<PlayerRound[]> {
   const player = await db
     .select()
@@ -392,7 +394,7 @@ export async function getPlayerHistory(
       createdAt: scores.createdAt,
     })
     .from(scores)
-    .where(seasonWhereClause(season));
+    .where(season === null ? undefined : seasonWhereClause(season));
 
   const wlt = computeWinLossTie(allScores);
 
@@ -581,19 +583,13 @@ export async function getPlayersWithStats(season: number) {
 
 /**
  * Every player who has ever played, with career stats over all seasons (rank
- * uses the same 10-round rule, over all rounds) and the last season they
- * played, so directory cards can link to that season's profile.
+ * uses the same 10-round rule, over all rounds).
  */
 export async function getPlayersAllSeasons() {
-  const [leaderboard, allPlayers, lastPlayed] = await Promise.all([
+  const [leaderboard, allPlayers] = await Promise.all([
     buildLeaderboard(undefined),
     db.select().from(players),
-    db
-      .select({ playerId: scores.playerId, last: sql<string>`MAX(${scores.roundDate})` })
-      .from(scores)
-      .groupBy(scores.playerId),
   ]);
-  const lastSeason = new Map(lastPlayed.map((r) => [r.playerId, Number(String(r.last).slice(0, 4))]));
 
   return allPlayers
     .map((p) => {
@@ -609,28 +605,9 @@ export async function getPlayersAllSeasons() {
         hdcpAvg: row?.hdcpAvg ?? 0,
         bestRound: row?.bestRound ?? 0,
         rank: row?.rank ?? null,
-        lastSeason: lastSeason.get(p.id) ?? null,
       };
     })
     .filter((p) => p.gp > 0);
-}
-
-export type CareerStats = {
-  row: LeaderboardRow;
-  /** Players with a career rank (10+ rounds over all seasons). */
-  rankedPlayers: number;
-};
-
-/**
- * One player's career line over every season: the same numbers and rank as
- * the All view of the players directory (shared `buildLeaderboard`).
- * Null when the player has never played.
- */
-export async function getPlayerCareerStats(slug: string): Promise<CareerStats | null> {
-  const leaderboard = await buildLeaderboard(undefined);
-  const row = leaderboard.find((r) => r.slug === slug);
-  if (!row) return null;
-  return { row, rankedPlayers: leaderboard.filter((r) => r.rank !== null).length };
 }
 
 export async function getScoresForExport() {

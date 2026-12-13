@@ -1,8 +1,9 @@
 import { notFound } from "next/navigation";
 import { PlayerProfileClient } from "@/components/players/player-profile-client";
-import { getPlayerProfile, getPlayerHistory, getPlayerYearlyAverages, getPlayerTopRoundsAllTime, getPlayerCareerStats } from "@/lib/stats";
+import { getPlayerProfile, getPlayerHistory, getPlayerYearlyAverages, getPlayerTopRoundsAllTime } from "@/lib/stats";
 import { getCommissionerSlug, getSeasonState, resolveSeasonParam } from "@/lib/season-state";
 import { getPlayerTitles } from "@/lib/champions";
+import { ALL_SEASONS } from "@/lib/constants";
 import type { Metadata } from "next";
 
 export async function generateMetadata({
@@ -26,14 +27,16 @@ export default async function PlayerProfilePage({
   searchParams: Promise<{ year?: string }>;
 }) {
   const [{ slug }, { year }] = await Promise.all([params, searchParams]);
-  const { season, isActive } = await resolveSeasonParam(year);
+  // `?year=all` shows the player's whole career; the commissioner badge then follows the current season.
+  const showAll = year === ALL_SEASONS;
+  const { season, isActive } = await resolveSeasonParam(showAll ? undefined : year);
+  const scope = showAll ? null : season;
 
-  const [profile, history, yearlyAverages, allTimeTopRounds, careerStats] = await Promise.all([
-    getPlayerProfile(slug, season),
-    getPlayerHistory(slug, season),
+  const [profile, history, yearlyAverages, allTimeTopRounds] = await Promise.all([
+    getPlayerProfile(slug, scope),
+    getPlayerHistory(slug, scope),
     getPlayerYearlyAverages(slug),
     getPlayerTopRoundsAllTime(slug, 5),
-    getPlayerCareerStats(slug),
   ]);
 
   if (!profile) notFound();
@@ -43,7 +46,7 @@ export default async function PlayerProfilePage({
     getPlayerTitles(profile.name),
   ]);
 
-  const backHref = isActive ? "/players" : `/players?year=${season}`;
+  const backHref = showAll ? `/players?year=${ALL_SEASONS}` : isActive ? "/players" : `/players?year=${season}`;
 
   return (
     <PlayerProfileClient
@@ -51,9 +54,8 @@ export default async function PlayerProfilePage({
       history={history}
       yearlyAverages={yearlyAverages}
       allTimeTopRounds={allTimeTopRounds}
-      careerStats={careerStats}
       titles={titles}
-      selectedYear={season}
+      selectedYear={showAll ? ALL_SEASONS : season}
       backHref={backHref}
       commissionerSlug={commissionerSlug}
     />

@@ -15,7 +15,8 @@ import type { YearlyAverage } from "@/lib/stats";
 
 interface YearlyAveragesChartProps {
   data: YearlyAverage[];
-  selectedYear: number;
+  /** Highlighted season; null highlights every season (a career view). */
+  selectedYear: number | null;
   color?: string;
 }
 
@@ -50,12 +51,10 @@ export function YearlyAveragesChart({
   }, []);
 
   // Change from the closest earlier season that has rounds (lower = better).
-  let prev: YearlyAverage | null = null;
-  const chartData = data.map((d) => {
-    const change =
-      d.average !== null && prev?.average != null ? d.average - prev.average : null;
+  const chartData = data.map((d, i) => {
+    const prev = data.slice(0, i).findLast((p) => p.average !== null);
+    const change = d.average !== null && prev?.average != null ? d.average - prev.average : null;
     const prevYear = change !== null ? prev!.year : null;
-    if (d.average !== null) prev = d;
     return {
       year: String(d.year),
       yearNum: d.year,
@@ -151,7 +150,7 @@ export function YearlyAveragesChart({
             {chartData.map((entry) => (
               <Cell
                 key={entry.year}
-                fill={entry.yearNum === selectedYear ? color : mutedFill}
+                fill={selectedYear === null || entry.yearNum === selectedYear ? color : mutedFill}
               />
             ))}
             <LabelList dataKey="displayAverage" content={renderLabel} />

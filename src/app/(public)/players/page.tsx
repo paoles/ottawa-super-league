@@ -21,7 +21,7 @@ export default async function PlayersPage({
   // `?year=all` shows career stats over every season; the commissioner badge then follows the current season.
   const showAll = year === ALL_SEASONS;
   const { season, isActive } = await resolveSeasonParam(showAll ? undefined : year);
-  const { activeSeason, years } = await getSeasonState();
+  const { years } = await getSeasonState();
 
   const [allPlayers, commissionerSlug, titleCounts] = await Promise.all([
     showAll ? getPlayersAllSeasons() : getPlayersWithStats(season),
@@ -31,12 +31,8 @@ export default async function PlayersPage({
 
   const sorted = [...allPlayers].sort((a, b) => a.name.localeCompare(b.name));
   const hrefSuffix = isActive ? "" : `?year=${season}`;
-  // In the all-seasons view a card opens the last season that player played.
-  const cardHrefSuffix = (player: (typeof allPlayers)[number]) => {
-    if (!showAll) return hrefSuffix;
-    const last = "lastSeason" in player ? player.lastSeason : null;
-    return last === null || last === activeSeason ? "" : `?year=${last}`;
-  };
+  // In the all-seasons view a card opens that player's career (All) profile.
+  const cardHrefSuffix = showAll ? `?year=${ALL_SEASONS}` : hrefSuffix;
 
   const historyLink = (
     <div className="flex flex-wrap items-center justify-center gap-3">
@@ -95,7 +91,7 @@ export default async function PlayersPage({
                 player={player}
                 commissionerSlug={commissionerSlug}
                 titles={titleCounts[player.slug] ?? 0}
-                hrefSuffix={cardHrefSuffix(player)}
+                hrefSuffix={cardHrefSuffix}
               />
             ))}
           </div>

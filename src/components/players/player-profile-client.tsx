@@ -11,11 +11,10 @@ import { COURSE_COLORS, CourseBreakdownTable, Panel, ScoreDistributionBars, TopR
 import { YearlyAveragesChart } from "@/components/charts/yearly-averages-chart";
 import { YearDropdown } from "@/components/seasons/year-dropdown";
 import { PlayerTitles } from "./player-titles";
-import { PlayerCareerStats } from "./player-career-stats";
 import type { PlayerTitle } from "@/lib/champions";
 import type { PlayerProfile, PlayerRound } from "@/types";
-import type { YearlyAverage, TopRound, CareerStats } from "@/lib/stats";
-import { COURSES, COURSE_RATINGS, type Course, type Tee } from "@/lib/constants";
+import type { YearlyAverage, TopRound } from "@/lib/stats";
+import { ALL_SEASONS, COURSES, COURSE_RATINGS, type Course, type Tee } from "@/lib/constants";
 
 /** A profile round as a Top 5 row (the player column is hidden there, so no link). */
 function toTopRow(
@@ -41,11 +40,10 @@ interface PlayerProfileClientProps {
   history: PlayerRound[];
   yearlyAverages: YearlyAverage[];
   allTimeTopRounds: TopRound[];
-  /** Career line over every season (null if the player has never played). */
-  careerStats: CareerStats | null;
   /** Tour and tournament wins, all seasons. */
   titles: PlayerTitle[];
-  selectedYear: number;
+  /** A season, or `ALL_SEASONS` for the whole career (`profile` and `history` then cover every season). */
+  selectedYear: number | typeof ALL_SEASONS;
   backHref?: string;
   commissionerSlug?: string;
 }
@@ -55,7 +53,6 @@ export function PlayerProfileClient({
   history,
   yearlyAverages,
   allTimeTopRounds,
-  careerStats,
   titles,
   selectedYear,
   backHref,
@@ -65,6 +62,10 @@ export function PlayerProfileClient({
   const [sortKey, setSortKey] = useState<SortKey>("roundDate");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
   const router = useRouter();
+  const showAll = selectedYear === ALL_SEASONS;
+  // The yearly chart highlights the selected season, or every bar in the All view.
+  const chartYear = showAll ? null : selectedYear;
+  const seasonsPlayed = yearlyAverages.filter((y) => y.rounds > 0).length;
 
   const filteredHistory = useMemo(
     () =>
@@ -188,8 +189,9 @@ export function PlayerProfileClient({
             )}
           </div>
           <p className="text-sm text-muted-foreground">
-            {profile.rank ? `Rank #${profile.rank}` : "Unranked"} &middot;{" "}
+            {profile.rank ? `${showAll ? "Career rank" : "Rank"} #${profile.rank}` : "Unranked"} &middot;{" "}
             {profile.gp} rounds played
+            {showAll && seasonsPlayed > 0 && ` over ${seasonsPlayed} ${seasonsPlayed === 1 ? "season" : "seasons"}`}
             {titles.length > 0 && (
               <>
                 {" "}&middot;{" "}
@@ -201,7 +203,7 @@ export function PlayerProfileClient({
           </p>
         </div>
         <div className="shrink-0">
-          <YearDropdown />
+          <YearDropdown allOption />
         </div>
       </div>
 
@@ -211,17 +213,19 @@ export function PlayerProfileClient({
         <>
           <Card className="border-2 border-dashed border-border bg-card/60 shadow-none">
             <CardContent className="px-6 py-10 text-center">
-              <p className="text-base font-medium text-foreground">No rounds played in this season.</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Use the year selector above to view another season.
+              <p className="text-base font-medium text-foreground">
+                {showAll ? "No rounds played yet." : "No rounds played in this season."}
               </p>
+              {!showAll && (
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Use the year selector above to view another season, or All for the whole career.
+                </p>
+              )}
             </CardContent>
           </Card>
 
-          <PlayerCareerStats career={careerStats} yearlyAverages={yearlyAverages} className="mt-6" />
-
           <Panel title="Season Averages by Year" className="mt-6">
-            <YearlyAveragesChart data={yearlyAverages} selectedYear={selectedYear} />
+            <YearlyAveragesChart data={yearlyAverages} selectedYear={chartYear} />
           </Panel>
         </>
       ) : (
@@ -285,7 +289,7 @@ export function PlayerProfileClient({
           <Card className="mb-6">
             <CardHeader>
               <CardTitle className="text-lg font-medium">
-                Season History
+                {showAll ? "Career History" : "Season History"}
                 {selectedCourse !== "All" && (
                   <span className="ml-2 text-sm font-normal" style={{ color: COURSE_COLORS[selectedCourse] }}>
                     &mdash; {selectedCourse}
@@ -294,7 +298,7 @@ export function PlayerProfileClient({
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <PlayerHistoryChart history={history} selectedCourse={selectedCourse} />
+              <PlayerHistoryChart history={history} selectedCourse={selectedCourse} showYear={showAll} />
             </CardContent>
           </Card>
 
@@ -313,15 +317,22 @@ export function PlayerProfileClient({
             </Panel>
           </div>
 
-          <PlayerCareerStats career={careerStats} yearlyAverages={yearlyAverages} className="mb-6" />
-
           {/* Season Averages by Year + Top 5, side by side on large screens like the Statistics page */}
-          <div className="mb-6 flex flex-col gap-5 lg:flex-row">
-            <Panel title="Season Averages by Year" className="lg:flex-1">
-              <YearlyAveragesChart data={yearlyAverages} selectedYear={selectedYear} />
+          <div className="mb-6 flex flex-col gap-5 md:flex-row">
+            <Panel title="Season Averages by Year" className="md:flex-1">
+              <YearlyAveragesChart data={yearlyAverages} selectedYear={chartYear} />
             </Panel>
 
-            <Panel title="Top 5 Best Rounds" className="lg:flex-[2]">
+            <Panel title="Top 5 Best Rounds" className={showAll ? "md:flex-1" : "md:flex-[2]"}>
+              {showAll ? (
+                <TopRoundsTable
+                  heading={`All time${courseSuffix}`}
+                  rows={seasonTopRounds}
+                  withYear
+                  emptyText="No rounds for this course."
+                  showPlayer={false}
+                />
+              ) : (
               <div className="grid gap-6 sm:grid-cols-2">
                 <TopRoundsTable
                   heading={`${selectedYear}${courseSuffix}`}
@@ -338,6 +349,7 @@ export function PlayerProfileClient({
                   showPlayer={false}
                 />
               </div>
+              )}
             </Panel>
           </div>
 
@@ -345,7 +357,7 @@ export function PlayerProfileClient({
           <Card>
             <CardHeader>
               <CardTitle className="text-lg font-medium">
-                Round History &mdash; {selectedYear}
+                Round History &mdash; {showAll ? "All seasons" : selectedYear}
                 {selectedCourse !== "All" && (
                   <span className="ml-2 text-sm font-normal text-muted-foreground">&middot; {selectedCourse}</span>
                 )}
@@ -376,7 +388,7 @@ export function PlayerProfileClient({
                     {sortedHistory.map((round) => (
                       <tr key={round.id} className="border-b last:border-0 hover:bg-muted/50">
                         <td className="whitespace-nowrap px-3 py-2">
-                          {new Date(round.roundDate + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                          {new Date(round.roundDate + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", ...(showAll && { year: "numeric" }) })}
                         </td>
                         <td className="px-3 py-2">
                           <span className="text-xs font-medium" style={{ color: COURSE_COLORS[round.course] }}>{round.course}</span>

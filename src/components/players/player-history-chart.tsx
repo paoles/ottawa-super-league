@@ -23,9 +23,11 @@ const COURSE_COLORS: Record<string, string> = {
 interface PlayerHistoryChartProps {
   history: PlayerRound[];
   selectedCourse: string;
+  /** Put the year on axis dates (history spanning several seasons). */
+  showYear?: boolean;
 }
 
-export function PlayerHistoryChart({ history, selectedCourse }: PlayerHistoryChartProps) {
+export function PlayerHistoryChart({ history, selectedCourse, showYear = false }: PlayerHistoryChartProps) {
   const [isMobile, setIsMobile] = useState(false);
 
   useEffect(() => {
@@ -103,14 +105,16 @@ export function PlayerHistoryChart({ history, selectedCourse }: PlayerHistoryCha
             interval={tickInterval}
             tickFormatter={(v) => {
               const d = new Date(v + "T00:00:00");
-              return `${d.getMonth() + 1}/${d.getDate()}`;
+              return showYear
+                ? d.toLocaleDateString("en-US", { month: "short", year: "2-digit" })
+                : `${d.getMonth() + 1}/${d.getDate()}`;
             }}
           />
           <YAxis domain={["dataMin - 2", "dataMax + 2"]} tick={{ fontSize: isMobile ? 11 : 13 }} width={30} />
           <Tooltip
             labelFormatter={(v) => {
               const d = new Date(v + "T00:00:00");
-              return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+              return d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(showYear && { year: "numeric" }) });
             }}
           />
           <ReferenceLine

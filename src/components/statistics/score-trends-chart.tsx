@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
-import { Filter, Maximize2, X } from "lucide-react";
+import { Eye, EyeOff, Filter, Maximize2, MessageSquare, MessageSquareOff, X } from "lucide-react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine, LabelList } from "recharts";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogClose } from "@/components/ui/dialog";
@@ -100,11 +100,13 @@ interface PlotProps {
   labelLeague: boolean;
   isMobile: boolean;
   fullScreen: boolean;
+  /** The pop-up score table on hover / tap. */
+  showTooltip: boolean;
   onSelect: (slug: string) => void;
   onHover: (slug: string | null) => void;
 }
 
-function Plot({ rows, domain, visible, focus, labelled, labelLeague, isMobile, fullScreen, onSelect, onHover }: PlotProps) {
+function Plot({ rows, domain, visible, focus, labelled, labelLeague, isMobile, fullScreen, showTooltip, onSelect, onHover }: PlotProps) {
   const isFocused = (slug: string) => focus.has(slug);
   // Faded players first, focused ones on top of them. The league average is on top of all until a player is focused.
   const drawOrder = [...visible.filter((p) => !isFocused(p.slug)), ...visible.filter((p) => isFocused(p.slug))];
@@ -158,6 +160,7 @@ function Plot({ rows, domain, visible, focus, labelled, labelLeague, isMobile, f
           tick={{ fontSize }}
           width={30}
         />
+        {showTooltip && (
         <Tooltip
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           content={({ active, payload }: any) => {
@@ -189,6 +192,7 @@ function Plot({ rows, domain, visible, focus, labelled, labelLeague, isMobile, f
             );
           }}
         />
+        )}
         {domain[0] <= PAR && (
           <ReferenceLine
             y={PAR}
@@ -290,6 +294,10 @@ export function ScoreTrendsChart({ data, players, title, playerHrefSuffix = "" }
   const [hover, setHover] = useState<string | null>(null);
   const [fullScreen, setFullScreen] = useState(false);
   const [canHover, setCanHover] = useState(false);
+  // Shared by the inline chart and full screen.
+  const [showKey, setShowKey] = useState(true);
+  // On touch screens a tapped point pins the score table over the chart; this turns it off.
+  const [showTooltip, setShowTooltip] = useState(true);
 
   useEffect(() => {
     // On touch screens a tap fires mouseenter with no mouseleave, which would leave one line stuck highlighted.
@@ -356,6 +364,26 @@ export function ScoreTrendsChart({ data, players, title, playerHrefSuffix = "" }
         </span>
       </div>
       <div className="flex items-center gap-2">
+        <button
+          onClick={() => setShowKey((v) => !v)}
+          aria-pressed={showKey}
+          className={`flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-medium shadow-soft hover:bg-muted ${showKey ? "bg-card" : "bg-muted text-muted-foreground"}`}
+          title={showKey ? "Hide the key" : "Show the key"}
+        >
+          {showKey ? <Eye className="h-4 w-4" aria-hidden="true" /> : <EyeOff className="h-4 w-4" aria-hidden="true" />}
+          Key
+        </button>
+        {!canHover && (
+          <button
+            onClick={() => setShowTooltip((v) => !v)}
+            aria-pressed={!showTooltip}
+            aria-label={showTooltip ? "Hide score pop-up" : "Show score pop-up"}
+            title={showTooltip ? "Hide score pop-up" : "Show score pop-up"}
+            className={`flex h-9 w-9 items-center justify-center rounded-full shadow-soft hover:bg-muted ${showTooltip ? "bg-card" : "bg-muted text-muted-foreground"}`}
+          >
+            {showTooltip ? <MessageSquare className="h-4 w-4" aria-hidden="true" /> : <MessageSquareOff className="h-4 w-4" aria-hidden="true" />}
+          </button>
+        )}
         <Popover>
           <PopoverTrigger asChild>
             <button className="flex min-h-9 items-center gap-2 rounded-full bg-card px-3.5 text-[13px] font-medium shadow-soft hover:bg-muted">
@@ -469,8 +497,8 @@ export function ScoreTrendsChart({ data, players, title, playerHrefSuffix = "" }
     ) : (
       <p className="text-xs text-muted-foreground">
         {inDialog
-          ? "Tap a name or a line to show that player's scores. With nobody selected, the league average is labelled."
-          : "Tap a name or a line to highlight a player."}
+          ? `Tap ${showKey ? "a name or a line" : "a line"} to show that player's scores. With nobody selected, the league average is labelled.`
+          : `Tap ${showKey ? "a name or a line" : "a line"} to highlight a player.`}
       </p>
     );
 
@@ -480,6 +508,7 @@ export function ScoreTrendsChart({ data, players, title, playerHrefSuffix = "" }
     visible,
     focus,
     isMobile,
+    showTooltip,
     onSelect: toggleSelected,
     onHover: hoverIfPointer,
   };
@@ -491,7 +520,7 @@ export function ScoreTrendsChart({ data, players, title, playerHrefSuffix = "" }
         <div className="h-[300px] w-full sm:h-[420px]">
           <Plot {...plotProps} labelled={new Set()} labelLeague={false} fullScreen={false} />
         </div>
-        {playerKey}
+        {showKey && playerKey}
         {renderSelectionBar(false)}
       </div>
 
@@ -518,7 +547,7 @@ export function ScoreTrendsChart({ data, players, title, playerHrefSuffix = "" }
                   fullScreen
                 />
               </div>
-              <div className="max-h-28 overflow-y-auto">{playerKey}</div>
+              {showKey && <div className="max-h-28 overflow-y-auto">{playerKey}</div>}
               {renderSelectionBar(true)}
             </>
           )}
