@@ -9,6 +9,8 @@ import { PlayerHistoryChart } from "./player-history-chart";
 import { DistributionChart } from "@/components/statistics/distribution-chart";
 import { YearlyAveragesChart } from "@/components/charts/yearly-averages-chart";
 import { YearDropdown } from "@/components/seasons/year-dropdown";
+import { PlayerTitles } from "./player-titles";
+import type { PlayerTitle } from "@/lib/champions";
 import type { PlayerProfile, PlayerRound, DistributionBucket } from "@/types";
 import type { YearlyAverage, TopRound } from "@/lib/stats";
 import { COURSES } from "@/lib/constants";
@@ -47,6 +49,8 @@ interface PlayerProfileClientProps {
   history: PlayerRound[];
   yearlyAverages: YearlyAverage[];
   allTimeTopRounds: TopRound[];
+  /** Tour and tournament wins, all seasons. */
+  titles: PlayerTitle[];
   selectedYear: number;
   backHref?: string;
   commissionerSlug?: string;
@@ -57,6 +61,7 @@ export function PlayerProfileClient({
   history,
   yearlyAverages,
   allTimeTopRounds,
+  titles,
   selectedYear,
   backHref,
   commissionerSlug,
@@ -167,12 +172,22 @@ export function PlayerProfileClient({
           <p className="text-sm text-muted-foreground">
             {profile.rank ? `Rank #${profile.rank}` : "Unranked"} &middot;{" "}
             {profile.gp} rounds played
+            {titles.length > 0 && (
+              <>
+                {" "}&middot;{" "}
+                <span className="font-medium text-yellow-600">
+                  {titles.length} {titles.length === 1 ? "title" : "titles"}
+                </span>
+              </>
+            )}
           </p>
         </div>
         <div className="shrink-0">
           <YearDropdown />
         </div>
       </div>
+
+      <PlayerTitles titles={titles} />
 
       {profile.gp === 0 ? (
         <>

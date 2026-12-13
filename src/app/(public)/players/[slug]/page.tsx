@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { PlayerProfileClient } from "@/components/players/player-profile-client";
 import { getPlayerProfile, getPlayerHistory, getPlayerYearlyAverages, getPlayerTopRoundsAllTime } from "@/lib/stats";
 import { getCommissionerSlug, getSeasonState, resolveSeasonParam } from "@/lib/season-state";
+import { getPlayerTitles } from "@/lib/champions";
 import type { Metadata } from "next";
 
 export async function generateMetadata({
@@ -36,7 +37,10 @@ export default async function PlayerProfilePage({
 
   if (!profile) notFound();
 
-  const commissionerSlug = await getCommissionerSlug(season);
+  const [commissionerSlug, titles] = await Promise.all([
+    getCommissionerSlug(season),
+    getPlayerTitles(profile.name),
+  ]);
 
   const backHref = isActive ? "/players" : `/players?year=${season}`;
 
@@ -46,6 +50,7 @@ export default async function PlayerProfilePage({
       history={history}
       yearlyAverages={yearlyAverages}
       allTimeTopRounds={allTimeTopRounds}
+      titles={titles}
       selectedYear={season}
       backHref={backHref}
       commissionerSlug={commissionerSlug}

@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { championPhotos, champions } from "@/lib/db/schema";
+import { championPhotos, champions, players } from "@/lib/db/schema";
 
 const PHOTO_PATH = "/champion-photos/";
 
@@ -26,13 +26,61 @@ export async function getTournaments(): Promise<Tournament[]> {
     else groups.set(row.tournament, [row]);
   }
 
+  return [...groups]
+    .map(([name, list]) => ({ name, champions: list }))
+    .sort((a, b) => compareTournaments(a.name, b.name));
+}
+
+/** Tour, M.Q. Invitational, O.S. Classic, then any others by name. */
+export function compareTournaments(a: string, b: string): number {
   const position = (name: string) => {
     const i = TOURNAMENT_ORDER.indexOf(name);
     return i === -1 ? TOURNAMENT_ORDER.length : i;
   };
-  return [...groups]
-    .map(([name, list]) => ({ name, champions: list }))
-    .sort((a, b) => position(a.name) - position(b.name) || a.name.localeCompare(b.name));
+  return position(a) - position(b) || a.localeCompare(b);
+}
+
+/** "Kevin Slack & Peter Carniglia" → both names; a single winner → one name. */
+export function winnerNames(name: string): string[] {
+  return name
+    .split("&")
+    .map((n) => n.trim())
+    .filter(Boolean);
+}
+
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+export type PlayerTitle = {
+  tournament: string;
+  year: number;
+  /** The other winner(s) of a pairs event; `slug` is null when they aren't a player in the app. */
+  partners: { name: string; slug: string | null }[];
+};
+
+/**
+ * Tournaments a player has won, matched on the winner names entered in
+ * /admin/champions (exact player name, case ignored). Sorted by tournament,
+ * then newest first.
+ */
+export async function getPlayerTitles(playerName: string): Promise<PlayerTitle[]> {
+  const [rows, allPlayers] = await Promise.all([
+    db.select().from(champions),
+    db.select({ name: players.name, slug: players.slug }).from(players),
+  ]);
+
+  const titles: PlayerTitle[] = [];
+  for (const row of rows) {
+    const names = winnerNames(row.name);
+    if (!names.some((n) => sameName(n, playerName))) continue;
+    titles.push({
+      tournament: row.tournament,
+      year: row.year,
+      partners: names
+        .filter((n) => !sameName(n, playerName))
+        .map((n) => ({ name: n, slug: allPlayers.find((p) => sameName(p.name, n))?.slug ?? null })),
+    });
+  }
+  return titles.sort((a, b) => compareTournaments(a.tournament, b.tournament) || b.year - a.year);
 }
 
 /** A new id per upload means a photo's URL never changes content, so it can be cached forever. */
