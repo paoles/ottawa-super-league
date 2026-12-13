@@ -323,9 +323,9 @@ Handicap formula: `(Score - CR) * 113 / Slope`
 
 ## Homepage Design
 
-- Hero: `Landscape.png` (`/public/home/`) as `cover` background with `bg-white/70` overlay; `logo-full.png` centered on top (`relative`, max-w-[340px] sm:max-w-[420px], `mb-3`); padding `py-4 sm:py-6`; no badge; all hero children are `relative` to render above overlay
-- CTA buttons (stacked full-width on mobile, inline on sm+): "Input Score" (primary, → /scores) + "Book a Tee Time" (outline, → external tee-on.com URL, target _blank)
-- Quick Links band: dark green bg (`bg-[#186732]`), 3-col grid of icon cards (Trophy→Leaderboard, BarChart2→Statistics, Users→Players); `bg-white/10` cards with `border-white/20`, hover `bg-white/20`; subtitle text `hidden sm:block`
+- Hero: `/home/hero.webp` (WebP of the left three quarters of `Landscape.png`, 1519x927) via `next/image` `fill priority sizes="100vw" object-cover`, under a `bg-white/60` overlay plus a bottom gradient into `bg-background` (`h-20 sm:h-28`) so the photo fades into the page; padding `pt-6 pb-10 sm:pt-9 sm:pb-14`; all hero children are `relative` to sit above the overlay
+- Hero content, centered: `logo-trimmed.png` (`logo-full.png` with its blank margin cut off, 389x236; `max-w-[265px] sm:max-w-[327px]`) → season status pill (`bg-white/90 shadow-soft`, from `getSeasonState()` + `getLeagueSummary(activeSeason).totalRounds`: "2026 season · N rounds played" / "is open" / "complete") → CTA buttons in the same softer green as the tiles: "Input Score" (`bg-[color-mix(in_srgb,var(--primary)_80%,var(--background))]` — the tiles' 80% green, but solid so the photo doesn't show through) + "Book a Tee Time" (outline `border-primary/80`, tee-on.com, new tab); both go full `primary` on hover, stacked full-width on mobile, inline on sm+
+- Quick links: 4 green tiles in a softer brand green (`rounded-2xl bg-primary/80 shadow-soft`, hover `bg-primary`) — Leaderboard, Statistics, Players, History — 2×2 on mobile (icon left, label + subtitle), one row of 4 on sm+ (icon on top); icon in a `bg-white/15` square that turns white on hover
 - Sponsors: "Proudly Sponsored By" Dancing Script heading + green decorative divider + 6 sponsor logo tiles (2-col mobile / 3-col sm, `gap-3/4`); images from `/public/sponsors/`; `max-h-20/24` object-contain
 - No leaderboard on homepage — leaderboard lives at `/leaderboard`
 - Nav: Home · Leaderboard · Statistics · About Us ▼ (dropdown → The Players · Our History · The Course · Our Rules · Contact Us) + "Input Score" green pill on right
