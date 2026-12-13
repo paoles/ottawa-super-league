@@ -101,7 +101,7 @@ interface PlotProps {
 
 function Plot({ rows, domain, visible, focus, labelled, labelLeague, isMobile, fullScreen, onSelect, onHover }: PlotProps) {
   const isFocused = (slug: string) => focus.has(slug);
-  // Faded players first, focused ones on top of them, league average on top of all.
+  // Faded players first, focused ones on top of them. The league average is on top of all until a player is focused.
   const drawOrder = [...visible.filter((p) => !isFocused(p.slug)), ...visible.filter((p) => isFocused(p.slug))];
   const fadedOpacity = focus.size > 0 ? 0.12 : isMobile ? 0.4 : 0.3;
   const ticksWanted = fullScreen ? (isMobile ? 7 : 24) : isMobile ? 5 : 10;
@@ -109,6 +109,28 @@ function Plot({ rows, domain, visible, focus, labelled, labelLeague, isMobile, f
   const fontSize = isMobile ? 11 : 13;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const showValue = (v: any) => (v === null || v === undefined ? "" : v);
+  // Once a player is highlighted the league average steps back: faded, thinner and drawn under the players.
+  const leagueBehind = focus.size > 0;
+  const leagueOpacity = leagueBehind ? 0.35 : 1;
+  const leagueLine = (
+    <Line
+      type="monotone"
+      dataKey={LEAGUE_KEY}
+      name="League avg"
+      stroke={LEAGUE_COLOR}
+      strokeOpacity={leagueOpacity}
+      strokeWidth={leagueBehind ? 2 : isMobile ? 3 : 3.5}
+      dot={leagueBehind ? false : { r: isMobile ? 3 : 3.5, fill: LEAGUE_COLOR, strokeWidth: 0 }}
+      activeDot={leagueBehind ? false : { r: 5 }}
+      connectNulls
+      isAnimationActive={false}
+      legendType="none"
+    >
+      {labelLeague && (
+        <LabelList dataKey={LEAGUE_KEY} position="top" offset={10} fontSize={12} fontWeight={700} fill={LEAGUE_COLOR} formatter={showValue} />
+      )}
+    </Line>
+  );
 
   return (
     <ResponsiveContainer width="100%" height="100%">
@@ -160,6 +182,7 @@ function Plot({ rows, domain, visible, focus, labelled, labelLeague, isMobile, f
           />
         )}
 
+        {leagueBehind && leagueLine}
         {drawOrder.map((p) => {
           const on = isFocused(p.slug);
           const opacity = on ? 1 : fadedOpacity;
@@ -221,22 +244,7 @@ function Plot({ rows, domain, visible, focus, labelled, labelLeague, isMobile, f
             tooltipType="none"
           />
         )}
-        <Line
-          type="monotone"
-          dataKey={LEAGUE_KEY}
-          name="League avg"
-          stroke={LEAGUE_COLOR}
-          strokeWidth={isMobile ? 3 : 3.5}
-          dot={{ r: isMobile ? 3 : 3.5, fill: LEAGUE_COLOR, strokeWidth: 0 }}
-          activeDot={{ r: 5 }}
-          connectNulls
-          isAnimationActive={false}
-          legendType="none"
-        >
-          {labelLeague && (
-            <LabelList dataKey={LEAGUE_KEY} position="top" offset={10} fontSize={12} fontWeight={700} fill={LEAGUE_COLOR} formatter={showValue} />
-          )}
-        </Line>
+        {!leagueBehind && leagueLine}
       </LineChart>
     </ResponsiveContainer>
   );
@@ -248,8 +256,11 @@ export function ScoreTrendsChart({ data, players, title, playerHrefSuffix = "" }
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [hover, setHover] = useState<string | null>(null);
   const [fullScreen, setFullScreen] = useState(false);
+  const [canHover, setCanHover] = useState(false);
 
   useEffect(() => {
+    // On touch screens a tap fires mouseenter with no mouseleave, which would leave one line stuck highlighted.
+    setCanHover(window.matchMedia("(hover: hover)").matches);
     const check = () => setIsMobile(window.innerWidth < 640);
     check();
     window.addEventListener("resize", check);
@@ -269,6 +280,9 @@ export function ScoreTrendsChart({ data, players, title, playerHrefSuffix = "" }
     for (const p of players) counts.set(shortName(p.name), (counts.get(shortName(p.name)) ?? 0) + 1);
     return new Map(players.map((p) => [p.slug, counts.get(shortName(p.name))! > 1 ? p.name : shortName(p.name)]));
   }, [players]);
+  const hoverIfPointer = (slug: string | null) => {
+    if (canHover) setHover(slug);
+  };
   const focus = hover ? new Set([hover]) : selected;
   const selectedPlayers = present.filter((p) => selected.has(p.slug));
 
@@ -388,10 +402,10 @@ export function ScoreTrendsChart({ data, players, title, playerHrefSuffix = "" }
             key={p.slug}
             aria-pressed={on}
             onClick={() => toggleSelected(p.slug)}
-            onMouseEnter={() => setHover(p.slug)}
-            onMouseLeave={() => setHover(null)}
-            onFocus={() => setHover(p.slug)}
-            onBlur={() => setHover(null)}
+            onMouseEnter={() => hoverIfPointer(p.slug)}
+            onMouseLeave={() => hoverIfPointer(null)}
+            onFocus={() => hoverIfPointer(p.slug)}
+            onBlur={() => hoverIfPointer(null)}
             className={`flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors ${
               on ? "font-semibold text-foreground" : "border-transparent text-muted-foreground hover:bg-muted"
             }`}
@@ -435,7 +449,7 @@ export function ScoreTrendsChart({ data, players, title, playerHrefSuffix = "" }
     focus,
     isMobile,
     onSelect: toggleSelected,
-    onHover: setHover,
+    onHover: hoverIfPointer,
   };
 
   return (
@@ -467,8 +481,8 @@ export function ScoreTrendsChart({ data, players, title, playerHrefSuffix = "" }
               <div className="min-h-0 w-full flex-1">
                 <Plot
                   {...plotProps}
-                  labelled={selected}
-                  labelLeague={selected.size === 0}
+                  labelled={focus}
+                  labelLeague={focus.size === 0}
                   fullScreen
                 />
               </div>

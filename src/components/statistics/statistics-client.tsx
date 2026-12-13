@@ -94,9 +94,9 @@ function RoundHolder({ points, score, hrefSuffix }: { points: ScoreTrendPoint[];
   );
 }
 
-function Stat({ value, label, valueClass = "", children }: { value: string | number; label: string; valueClass?: string; children?: React.ReactNode }) {
+function Stat({ value, label, valueClass = "", className = "", children }: { value: string | number; label: string; valueClass?: string; className?: string; children?: React.ReactNode }) {
   return (
-    <div className="flex flex-[1_1_110px] flex-col gap-0.5 rounded-2xl bg-card px-2.5 py-3.5 text-center shadow-soft">
+    <div className={`flex flex-[1_1_110px] flex-col gap-0.5 rounded-2xl bg-card px-2.5 py-3.5 text-center shadow-soft ${className}`}>
       <p className={`text-2xl font-bold ${valueClass}`}>{value}</p>
       <p className="text-xs text-muted-foreground">{label}</p>
       {children}
@@ -282,10 +282,10 @@ export function StatisticsClient({
           <Stat value={summaryStats.bestRound} label="Best round" valueClass="text-green-700">
             <RoundHolder points={filteredTrends} score={summaryStats.bestRound} hrefSuffix={playerHrefSuffix} />
           </Stat>
-          <Stat value={summaryStats.worstRound} label="Worst round" valueClass="text-red-600">
+          <Stat value={summaryStats.worstRound} label="Worst round" valueClass="text-red-600" className="max-md:order-1">
             <RoundHolder points={filteredTrends} score={summaryStats.worstRound} hrefSuffix={playerHrefSuffix} />
           </Stat>
-          <Stat value={summaryStats.medianScore} label="Median" />
+          <Stat value={summaryStats.medianScore} label="Median" className="max-md:order-1" />
           <Stat value={summaryStats.players} label="Players" />
         </div>
       )}
