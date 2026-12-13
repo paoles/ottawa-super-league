@@ -7,6 +7,7 @@ import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceL
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogClose } from "@/components/ui/dialog";
 import { PAR, MIN_GAMES_FOR_RANK } from "@/lib/constants";
+import { shortName } from "@/lib/league-records";
 import type { ScoreTrendPoint } from "@/types";
 
 export interface ChartPlayer {
@@ -262,6 +263,12 @@ export function ScoreTrendsChart({ data, players, title, playerHrefSuffix = "" }
   }, [data, players]);
 
   const visible = present.filter((p) => !hidden.has(p.slug));
+  // Legend shows "Nico P."; a player whose short name is shared keeps the full name.
+  const legendName = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of players) counts.set(shortName(p.name), (counts.get(shortName(p.name)) ?? 0) + 1);
+    return new Map(players.map((p) => [p.slug, counts.get(shortName(p.name))! > 1 ? p.name : shortName(p.name)]));
+  }, [players]);
   const focus = hover ? new Set([hover]) : selected;
   const selectedPlayers = present.filter((p) => selected.has(p.slug));
 
@@ -389,9 +396,10 @@ export function ScoreTrendsChart({ data, players, title, playerHrefSuffix = "" }
               on ? "font-semibold text-foreground" : "border-transparent text-muted-foreground hover:bg-muted"
             }`}
             style={on ? { borderColor: p.color, backgroundColor: `${p.color}14` } : undefined}
+            title={p.name}
           >
             <span className="h-1 w-3.5 rounded-full" style={{ backgroundColor: p.color }} />
-            {p.name}
+            {legendName.get(p.slug) ?? p.name}
           </button>
         );
       })}

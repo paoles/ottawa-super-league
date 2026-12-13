@@ -10,13 +10,15 @@ import { useSeasons } from "@/components/seasons/season-provider";
 import type { ScoreTrendPoint, CourseBreakdown } from "@/types";
 import type { YearlyAverage, TopRound } from "@/lib/stats";
 import { COURSES, MIN_GAMES_FOR_RANK } from "@/lib/constants";
-import { computeLeagueRecords, shortName } from "@/lib/league-records";
+import { computeLeagueRecords, shortName, type PreviousSeason } from "@/lib/league-records";
 
 interface StatisticsClientProps {
   trends: ScoreTrendPoint[];
   courseBreakdowns: CourseBreakdown[];
   yearlyAverages: YearlyAverage[];
   allTimeTopRounds: TopRound[];
+  /** Last season's per-player totals, for Most Improved; null for the oldest season. */
+  previousSeason: PreviousSeason | null;
   selectedYear: number;
   /** Player directory for this season: `/players` live, `/players?year=YYYY` archive. */
   playersHref?: string;
@@ -156,6 +158,7 @@ export function StatisticsClient({
   courseBreakdowns,
   yearlyAverages,
   allTimeTopRounds,
+  previousSeason,
   selectedYear,
   playersHref = "/players",
   playerHrefSuffix = "",
@@ -224,8 +227,14 @@ export function StatisticsClient({
   const minRecordRounds =
     selectedCourse === "All" ? MIN_GAMES_FOR_RANK : Math.ceil(MIN_GAMES_FOR_RANK / 2);
   const seasonRecords = useMemo(
-    () => computeLeagueRecords(filteredTrends, minRecordRounds),
-    [filteredTrends, minRecordRounds]
+    () =>
+      computeLeagueRecords(
+        filteredTrends,
+        minRecordRounds,
+        previousSeason,
+        selectedCourse === "All" ? null : selectedCourse
+      ),
+    [filteredTrends, minRecordRounds, previousSeason, selectedCourse]
   );
 
   const courseSuffix = selectedCourse !== "All" ? ` · ${selectedCourse}` : "";
@@ -233,21 +242,6 @@ export function StatisticsClient({
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Player profiles, first thing on the page */}
-      <Link
-        href={playersHref}
-        className="group flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 transition-colors hover:bg-primary/10"
-      >
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
-          <Users className="h-5 w-5" aria-hidden="true" />
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-sm font-semibold text-primary">Player Profiles</span>
-          <span className="text-xs text-muted-foreground">Each player&apos;s stats, charts and round history</span>
-        </span>
-        <ChevronRight className="h-5 w-5 shrink-0 text-primary transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-      </Link>
-
       {/* Course filter pills */}
       <div className="flex gap-1.5">
         {["All", ...COURSES].map((course) => (
@@ -292,6 +286,21 @@ export function StatisticsClient({
           <Stat value={summaryStats.players} label="Players" />
         </div>
       )}
+
+      {/* Player profiles, just above the chart */}
+      <Link
+        href={playersHref}
+        className="group flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 transition-colors hover:bg-primary/10"
+      >
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+          <Users className="h-5 w-5" aria-hidden="true" />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-sm font-semibold text-primary">Player Profiles</span>
+          <span className="text-xs text-muted-foreground">Each player&apos;s stats, charts and round history</span>
+        </span>
+        <ChevronRight className="h-5 w-5 shrink-0 text-primary transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+      </Link>
 
       {/* Season History gets a full-width row of its own; Season Records sits on the next row. */}
       {summaryStats && (

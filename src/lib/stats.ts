@@ -5,6 +5,7 @@ import { computeWinLossTie } from "./win-loss";
 import { MIN_GAMES_FOR_RANK, COURSES, COURSE_RATINGS, type Tee } from "./constants";
 import { seasonWhereClause } from "./season";
 import { getSeasonState } from "./season-state";
+import type { PreviousSeason } from "./league-records";
 import type {
   LeaderboardRow,
   PlayerProfile,
@@ -112,6 +113,34 @@ export async function getPlayerYearlyAverages(slug: string): Promise<YearlyAvera
   return mergeYearlyAverages(
     rows.map((r) => ({ year: Number(r.year), average: Number(r.average), rounds: Number(r.rounds) }))
   );
+}
+
+/**
+ * Each player's round count and score total per course in the season before
+ * `season` (the next older row in `seasons`), for "Most Improved". Null when
+ * `season` is the oldest season.
+ */
+export async function getPreviousSeasonTotals(season: number): Promise<PreviousSeason | null> {
+  const { years } = await getSeasonState();
+  const year = Math.max(...years.filter((y) => y < season));
+  if (!Number.isFinite(year)) return null;
+
+  const rows = await db
+    .select({
+      slug: players.slug,
+      course: scores.course,
+      rounds: sql<number>`COUNT(*)`,
+      total: sql<number>`SUM(${scores.score})`,
+    })
+    .from(scores)
+    .innerJoin(players, eq(scores.playerId, players.id))
+    .where(seasonWhereClause(year))
+    .groupBy(players.slug, scores.course);
+
+  return {
+    year,
+    totals: rows.map((r) => ({ slug: r.slug, course: r.course, rounds: Number(r.rounds), total: Number(r.total) })),
+  };
 }
 
 function median(values: number[]): number {

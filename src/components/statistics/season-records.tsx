@@ -32,7 +32,7 @@ export function SeasonRecords({ records, title, minRounds, playerHrefSuffix, pla
             </span>
             {r.value === null ? (
               <span className="text-xs text-muted-foreground">
-                {r.needsMinRounds ? `Nobody with ${minRounds}+ rounds yet` : "Nobody yet"}
+                {r.emptyText ?? (r.needsMinRounds ? `Nobody with ${minRounds}+ rounds yet` : "Nobody yet")}
               </span>
             ) : (
               <span className="truncate text-sm font-medium">
@@ -53,7 +53,8 @@ export function SeasonRecords({ records, title, minRounds, playerHrefSuffix, pla
         ))}
       </ul>
       <p className="text-[11px] leading-snug text-muted-foreground">
-        Win %, average and improvement need {minRounds}+ rounds. Solo rounds count as wins.
+        Win %, average and improvement need {minRounds}+ rounds (improvement: in this season and the last). Solo
+        rounds count as wins.
       </p>
     </section>
   );

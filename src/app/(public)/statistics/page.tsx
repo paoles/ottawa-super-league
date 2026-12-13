@@ -2,7 +2,13 @@ import Link from "next/link";
 import { BookOpen, Users } from "lucide-react";
 import { StatisticsClient } from "@/components/statistics/statistics-client";
 import { YearDropdown } from "@/components/seasons/year-dropdown";
-import { getScoreTrends, getCourseBreakdowns, getLeagueYearlyAverages, getTopRoundsAllTime } from "@/lib/stats";
+import {
+  getScoreTrends,
+  getCourseBreakdowns,
+  getLeagueYearlyAverages,
+  getTopRoundsAllTime,
+  getPreviousSeasonTotals,
+} from "@/lib/stats";
 import { resolveSeasonParam } from "@/lib/season-state";
 import type { Metadata } from "next";
 
@@ -18,11 +24,12 @@ export default async function StatisticsPage({
   const { year } = await searchParams;
   const { season, isActive } = await resolveSeasonParam(year);
 
-  const [trends, courseBreakdowns, yearlyAverages, allTimeTopRounds] = await Promise.all([
+  const [trends, courseBreakdowns, yearlyAverages, allTimeTopRounds, previousSeason] = await Promise.all([
     getScoreTrends(season),
     getCourseBreakdowns(season),
     getLeagueYearlyAverages(),
     getTopRoundsAllTime(5),
+    getPreviousSeasonTotals(season),
   ]);
 
   const playersHref = isActive ? "/players" : `/players?year=${season}`;
@@ -52,6 +59,7 @@ export default async function StatisticsPage({
         courseBreakdowns={courseBreakdowns}
         yearlyAverages={yearlyAverages}
         allTimeTopRounds={allTimeTopRounds}
+        previousSeason={previousSeason}
         selectedYear={season}
         playersHref={playersHref}
         playerHrefSuffix={playerHrefSuffix}
