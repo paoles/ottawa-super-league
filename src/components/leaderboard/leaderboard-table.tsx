@@ -105,10 +105,11 @@ export function LeaderboardTable({ data, playerHrefSuffix = "", commissionerSlug
                   </div>
                 </TableCell>
                 <TableCell className="text-center">{row.gp}</TableCell>
-                <TableCell className="text-center font-semibold">
+                <TableCell className="text-center">
                   {row.gp > 0 ? row.strokeAvg.toFixed(2) : "—"}
                 </TableCell>
-                <TableCell className="text-center">
+                {/* Rank is by handicap, so it is the highlighted column. */}
+                <TableCell className="bg-primary/5 text-center font-semibold">
                   {row.gp > 0 ? row.hdcpAvg.toFixed(1) : "—"}
                 </TableCell>
                 <TableCell className="text-center font-medium text-green-600">

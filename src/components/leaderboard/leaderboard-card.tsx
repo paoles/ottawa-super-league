@@ -44,8 +44,8 @@ export function LeaderboardCard({ row, playerHrefSuffix = "", commissionerSlug }
               </div>
             </div>
             <div className="flex items-baseline gap-2 text-right">
-              <span className="text-sm text-muted-foreground">Hdcp {row.hdcpAvg.toFixed(1)}</span>
-              <span className="text-base font-semibold">{row.strokeAvg.toFixed(1)}<span className="ml-0.5 text-xs font-normal text-muted-foreground">avg</span></span>
+              <span className="text-sm text-muted-foreground">Avg {row.strokeAvg.toFixed(1)}</span>
+              <span className="text-base font-semibold">{row.hdcpAvg.toFixed(1)}<span className="ml-0.5 text-xs font-normal text-muted-foreground">hdcp</span></span>
             </div>
           </div>
 

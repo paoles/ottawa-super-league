@@ -227,7 +227,8 @@ async function buildLeaderboard(where: SQL | undefined): Promise<LeaderboardRow[
     });
   }
 
-  // Sort: ranked players (>=10 GP) by stroke avg, then unranked by stroke avg
+  // Sort: ranked players (>=10 GP) by handicap avg, then unranked by handicap avg;
+  // stroke avg breaks ties.
   rows.sort((a, b) => {
     const aRanked = a.gp >= MIN_GAMES_FOR_RANK;
     const bRanked = b.gp >= MIN_GAMES_FOR_RANK;
@@ -235,7 +236,7 @@ async function buildLeaderboard(where: SQL | undefined): Promise<LeaderboardRow[
     if (aRanked && !bRanked) return -1;
     if (!aRanked && bRanked) return 1;
 
-    return a.strokeAvg - b.strokeAvg;
+    return a.hdcpAvg - b.hdcpAvg || a.strokeAvg - b.strokeAvg;
   });
 
   // Assign ranks

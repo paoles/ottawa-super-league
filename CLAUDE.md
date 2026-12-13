@@ -155,7 +155,7 @@ Handicap formula: `(Score - CR) * 113 / Slope`
 
 ## Key Rules
 
-- Players with 10+ games played receive a numeric rank
+- Players with 10+ games played receive a numeric rank, ordered by **handicap average** (avg of per-round handicap differentials, lowest first; stroke avg breaks ties). Unranked players are listed below, also by handicap. Sorting lives in `buildLeaderboard` in `src/lib/stats.ts`, so the leaderboard, player cards, profiles and the All-seasons view all share it
 - Players with <10 GP are shown but unranked (rank displays as "—")
 - "(Social)" is an admin-managed tag; social players are ranked the same as regular players
 - "Active" is an admin-managed per-player flag; controls visibility in the Input Score picker only. Does **not** affect leaderboard/stats/archive pages (those still use score presence). Manually re-toggled each season; new players created from the public score form are Active + Social by default
@@ -324,8 +324,8 @@ Handicap formula: `(Score - CR) * 113 / Slope`
 - Mobile nav: Input Score pill visible in header bar; hamburger opens sheet with Home · Leaderboard · Statistics · About Us ▼ (collapsible, chevron, indented sub-links) · Input Score pill (mx-4 rounded-full); all nav items use mx-4 for side whitespace; Admin pinned to bottom with mt-auto border-t
 - **Year-aware nav links**: `header.tsx` reads `?year=` via `useSearchParams`; Leaderboard, Statistics, and The Players links get `?year=YYYY` appended when an archived year is active, so the selected season persists when switching between those pages. Home, Input Score, About Us sub-links (except The Players), and Admin never carry the year param.
 - Rank medal colors: #1 gold (`text-yellow-500`), #2 silver (`text-slate-400`), #3 bronze (`text-amber-600`)
-- Leaderboard table: dark green header, Best=green, Worst=red, W/L/T color-coded (wins=green, losses=red, ties=muted), Win% column: color-coded number + `h-1.5 w-12` bar; bar color matches text (green/orange/red); rank column uses medal circle badges for top 3 (yellow/slate/amber), plain muted number for 4+, `—` for unranked; `even:bg-muted/20` zebra striping; unranked rows `opacity-80`; separator row "UNRANKED — 10 ROUNDS REQUIRED" between ranked and unranked sections; Stroke Avg `font-semibold`
-- Mobile cards: `px-3 py-3` padding, `gap-2` between cards, `Card py-0` + `shadow-md hover:shadow-lg`; top row: rank circle (top-3 gold/silver/bronze) · name · Social badge inline · Hdcp + avg right-aligned; stat row (`text-[13px]`): left=GP · Best {green number} · Worst {red number}, right=W-L-T (gray) · Win% (color-coded ≥60% green, ≥30% orange, <30% red)
+- Leaderboard table: dark green header, Best=green, Worst=red, W/L/T color-coded (wins=green, losses=red, ties=muted), Win% column: color-coded number + `h-1.5 w-12` bar; bar color matches text (green/orange/red); rank column uses medal circle badges for top 3 (yellow/slate/amber), plain muted number for 4+, `—` for unranked; `even:bg-muted/20` zebra striping; unranked rows `opacity-80`; separator row "UNRANKED — 10 ROUNDS REQUIRED" between ranked and unranked sections; **Hdcp is the highlighted column** (`bg-primary/5 font-semibold`, since rank follows it); Stroke Avg plain
+- Mobile cards: `px-3 py-3` padding, `gap-2` between cards, `Card py-0` + `shadow-md hover:shadow-lg`; top row: rank circle (top-3 gold/silver/bronze) · name · Social badge inline · right-aligned muted `Avg X` + bold handicap with `hdcp` suffix; stat row (`text-[13px]`): left=GP · Best {green number} · Worst {red number}, right=W-L-T (gray) · Win% (color-coded ≥60% green, ≥30% orange, <30% red)
 
 ## Leaderboard Page Design
 
