@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { PlayerProfileClient } from "@/components/players/player-profile-client";
-import { getPlayerProfile, getPlayerHistory, getPlayerYearlyAverages, getPlayerTopRoundsAllTime } from "@/lib/stats";
+import { getPlayerProfile, getPlayerHistory, getPlayerYearlyAverages, getPlayerTopRoundsAllTime, getPlayerCareerStats } from "@/lib/stats";
 import { getCommissionerSlug, getSeasonState, resolveSeasonParam } from "@/lib/season-state";
 import { getPlayerTitles } from "@/lib/champions";
 import type { Metadata } from "next";
@@ -28,11 +28,12 @@ export default async function PlayerProfilePage({
   const [{ slug }, { year }] = await Promise.all([params, searchParams]);
   const { season, isActive } = await resolveSeasonParam(year);
 
-  const [profile, history, yearlyAverages, allTimeTopRounds] = await Promise.all([
+  const [profile, history, yearlyAverages, allTimeTopRounds, careerStats] = await Promise.all([
     getPlayerProfile(slug, season),
     getPlayerHistory(slug, season),
     getPlayerYearlyAverages(slug),
     getPlayerTopRoundsAllTime(slug, 5),
+    getPlayerCareerStats(slug),
   ]);
 
   if (!profile) notFound();
@@ -50,6 +51,7 @@ export default async function PlayerProfilePage({
       history={history}
       yearlyAverages={yearlyAverages}
       allTimeTopRounds={allTimeTopRounds}
+      careerStats={careerStats}
       titles={titles}
       selectedYear={season}
       backHref={backHref}

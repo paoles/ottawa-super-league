@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronRight, Users } from "lucide-react";
 import { ScoreTrendsChart, type ChartPlayer } from "./score-trends-chart";
 import { SeasonRecords } from "./season-records";
+import { COURSE_COLORS, CourseBreakdownTable, Panel, ScoreDistributionBars, TopRoundsTable, type TopRoundRow } from "./stat-panels";
 import { YearlyAveragesChart } from "@/components/charts/yearly-averages-chart";
 import { useSeasons } from "@/components/seasons/season-provider";
 import type { ScoreTrendPoint, CourseBreakdown } from "@/types";
@@ -26,30 +27,11 @@ interface StatisticsClientProps {
   playerHrefSuffix?: string;
 }
 
-const COURSE_COLORS: Record<string, string> = {
-  North: "#10b981",
-  South: "#f43f5e",
-  East: "#3b82f6",
-  West: "#f59e0b",
-};
-
 /** Player line colours, given out by rounds played so regulars get the most distinct ones. */
 const PLAYER_COLORS = [
   "#2563eb", "#f97316", "#9333ea", "#0d9488", "#dc2626",
   "#65a30d", "#db2777", "#0ea5e9", "#92400e", "#4338ca",
   "#ca8a04", "#64748b", "#c026d3", "#78716c", "#fb7185",
-];
-
-/** Lowest bucket first; colours run green to red. */
-const SCORE_BUCKETS = [
-  { range: "36–38", min: 0, max: 38, color: "#16a34a" },
-  { range: "39–41", min: 39, max: 41, color: "#22c55e" },
-  { range: "42–44", min: 42, max: 44, color: "#84cc16" },
-  { range: "45–47", min: 45, max: 47, color: "#eab308" },
-  { range: "48–50", min: 48, max: 50, color: "#f59e0b" },
-  { range: "51–55", min: 51, max: 55, color: "#f97316" },
-  { range: "56–60", min: 56, max: 60, color: "#ef4444" },
-  { range: "61+", min: 61, max: 999, color: "#dc2626" },
 ];
 
 function median(values: number[]): number {
@@ -59,24 +41,6 @@ function median(values: number[]): number {
   return sorted.length % 2 !== 0
     ? sorted[mid]
     : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
-}
-
-function formatDate(dateStr: string, withYear = false): string {
-  const d = new Date(dateStr + "T00:00:00");
-  return d.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    ...(withYear ? { year: "numeric" } : {}),
-  });
-}
-
-function Panel({ title, className = "", children }: { title: string; className?: string; children: React.ReactNode }) {
-  return (
-    <section className={`flex min-w-0 flex-col gap-3 rounded-card bg-card p-5 shadow-card ${className}`}>
-      <h2 className="text-lg font-medium">{title}</h2>
-      {children}
-    </section>
-  );
 }
 
 /** Players who shot `score`, by short name, e.g. "Kevin S." or "Kevin S. +1". */
@@ -100,55 +64,6 @@ function Stat({ value, label, valueClass = "", className = "", children }: { val
       <p className={`text-2xl font-bold ${valueClass}`}>{value}</p>
       <p className="text-xs text-muted-foreground">{label}</p>
       {children}
-    </div>
-  );
-}
-
-interface TopRoundRow {
-  playerName: string;
-  slug: string;
-  course: string;
-  date: string;
-  score: number;
-  href: string;
-}
-
-function TopRoundsTable({ heading, rows, withYear, emptyText }: { heading: string; rows: TopRoundRow[]; withYear: boolean; emptyText: string }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-1.5">
-      <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{heading}</h3>
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b text-[11px] text-muted-foreground">
-            <th scope="col" className="w-[10%] py-1 text-left font-medium">#</th>
-            <th scope="col" className="w-[72%] py-1 text-left font-medium">Player</th>
-            <th scope="col" className="w-[18%] py-1 text-right font-medium">Score</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {rows.map((r, i) => (
-            <tr key={`${r.slug}-${r.date}-${r.score}-${i}`}>
-              <td className="py-2 align-top text-muted-foreground">{i + 1}</td>
-              <td className="py-2">
-                <div className="flex flex-col">
-                  <Link href={r.href} className="font-medium hover:text-primary hover:underline">
-                    {r.playerName}
-                  </Link>
-                  <span className="text-xs text-muted-foreground">
-                    <span style={{ color: COURSE_COLORS[r.course] }}>●</span> {r.course} · {formatDate(r.date, withYear)}
-                  </span>
-                </div>
-              </td>
-              <td className="py-2 text-right align-top font-bold text-green-700">{r.score}</td>
-            </tr>
-          ))}
-          {rows.length === 0 && (
-            <tr>
-              <td colSpan={3} className="py-6 text-center text-muted-foreground">{emptyText}</td>
-            </tr>
-          )}
-        </tbody>
-      </table>
     </div>
   );
 }
@@ -196,16 +111,6 @@ export function StatisticsClient({
       medianScore: median(scoreValues),
       players: new Set(filteredTrends.map((t) => t.slug)).size,
     };
-  }, [filteredTrends]);
-
-  const distribution = useMemo(() => {
-    const scoreValues = filteredTrends.map((t) => t.score);
-    const buckets = SCORE_BUCKETS.map((b) => ({
-      ...b,
-      count: scoreValues.filter((s) => s >= b.min && s <= b.max).length,
-    }));
-    const max = Math.max(1, ...buckets.map((b) => b.count));
-    return buckets.map((b) => ({ ...b, pct: (b.count / max) * 100 }));
   }, [filteredTrends]);
 
   const seasonTopRounds: TopRoundRow[] = useMemo(
@@ -331,53 +236,12 @@ export function StatisticsClient({
         <div className="grid gap-5 md:grid-cols-2">
           {selectedCourse === "All" && (
             <Panel title="Course Breakdown">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b text-[11px] uppercase tracking-wide text-muted-foreground">
-                    <th scope="col" className="w-[34%] py-1.5 pr-2 text-left font-medium">Course</th>
-                    <th scope="col" className="w-[16%] px-2 py-1.5 text-right font-medium">Avg</th>
-                    <th scope="col" className="w-[22%] px-2 py-1.5 text-right font-medium">Over rating</th>
-                    <th scope="col" className="w-[14%] px-2 py-1.5 text-right font-medium">Best</th>
-                    <th scope="col" className="w-[14%] py-1.5 pl-2 text-right font-medium">Rounds</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {[...courseBreakdowns]
-                    .sort((a, b) => a.avgScore - b.avgScore)
-                    .map((d) => (
-                      <tr key={d.course}>
-                        <th scope="row" className="py-2.5 pr-2 text-left font-medium">
-                          <span className="flex items-center gap-2">
-                            <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: COURSE_COLORS[d.course] }} />
-                            {d.course}
-                          </span>
-                        </th>
-                        <td className="px-2 py-2.5 text-right">{d.avgScore.toFixed(1)}</td>
-                        <td className="px-2 py-2.5 text-right text-muted-foreground">+{d.overRating.toFixed(1)}</td>
-                        <td className="px-2 py-2.5 text-right font-medium text-green-700">{d.bestRound}</td>
-                        <td className="py-2.5 pl-2 text-right text-muted-foreground">{d.totalRounds}</td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-              <p className="text-[11px] leading-snug text-muted-foreground">
-                Easiest to hardest. Over rating = strokes above the course rating for the tee played.
-              </p>
+              <CourseBreakdownTable rows={courseBreakdowns} />
             </Panel>
           )}
 
           <Panel title={`Score Distribution${courseSuffix}`} className={selectedCourse === "All" ? "" : "md:col-span-2"}>
-            <div className="flex flex-col gap-2.5">
-              {distribution.map((b) => (
-                <div key={b.range} className="flex items-center gap-2.5 text-[13px]">
-                  <span className="w-11 shrink-0 text-muted-foreground">{b.range}</span>
-                  <div className="h-4 flex-1">
-                    <div className="h-full rounded" style={{ width: `${b.pct}%`, backgroundColor: b.color }} />
-                  </div>
-                  <span className="w-6 shrink-0 text-right tabular-nums">{b.count}</span>
-                </div>
-              ))}
-            </div>
+            <ScoreDistributionBars scores={filteredTrends.map((t) => t.score)} />
           </Panel>
         </div>
       )}

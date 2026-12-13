@@ -615,6 +615,24 @@ export async function getPlayersAllSeasons() {
     .filter((p) => p.gp > 0);
 }
 
+export type CareerStats = {
+  row: LeaderboardRow;
+  /** Players with a career rank (10+ rounds over all seasons). */
+  rankedPlayers: number;
+};
+
+/**
+ * One player's career line over every season: the same numbers and rank as
+ * the All view of the players directory (shared `buildLeaderboard`).
+ * Null when the player has never played.
+ */
+export async function getPlayerCareerStats(slug: string): Promise<CareerStats | null> {
+  const leaderboard = await buildLeaderboard(undefined);
+  const row = leaderboard.find((r) => r.slug === slug);
+  if (!row) return null;
+  return { row, rankedPlayers: leaderboard.filter((r) => r.rank !== null).length };
+}
+
 export async function getScoresForExport() {
   const allScores = await db
     .select({

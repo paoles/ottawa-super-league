@@ -7,32 +7,23 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { CommissionerBadge, SocialBadge } from "@/components/shared/badges";
 import { PlayerHistoryChart } from "./player-history-chart";
-import { DistributionChart } from "@/components/statistics/distribution-chart";
+import { COURSE_COLORS, CourseBreakdownTable, Panel, ScoreDistributionBars, TopRoundsTable, type CourseBreakdownRow, type TopRoundRow } from "@/components/statistics/stat-panels";
 import { YearlyAveragesChart } from "@/components/charts/yearly-averages-chart";
 import { YearDropdown } from "@/components/seasons/year-dropdown";
 import { PlayerTitles } from "./player-titles";
+import { PlayerCareerStats } from "./player-career-stats";
 import type { PlayerTitle } from "@/lib/champions";
-import type { PlayerProfile, PlayerRound, DistributionBucket } from "@/types";
-import type { YearlyAverage, TopRound } from "@/lib/stats";
-import { COURSES } from "@/lib/constants";
+import type { PlayerProfile, PlayerRound } from "@/types";
+import type { YearlyAverage, TopRound, CareerStats } from "@/lib/stats";
+import { COURSES, COURSE_RATINGS, type Course, type Tee } from "@/lib/constants";
 
-const COURSE_COLORS: Record<string, string> = {
-  North: "#10b981",
-  South: "#f43f5e",
-  East: "#3b82f6",
-  West: "#f59e0b",
-};
-
-const SCORE_BUCKETS = [
-  { range: "36-38", min: 36, max: 38 },
-  { range: "39-41", min: 39, max: 41 },
-  { range: "42-44", min: 42, max: 44 },
-  { range: "45-47", min: 45, max: 47 },
-  { range: "48-50", min: 48, max: 50 },
-  { range: "51-55", min: 51, max: 55 },
-  { range: "56-60", min: 56, max: 60 },
-  { range: "61+", min: 61, max: 999 },
-];
+/** A profile round as a Top 5 row (the player column is hidden there, so no link). */
+function toTopRow(
+  r: { course: string; date: string; score: number },
+  player: { name: string; slug: string }
+): TopRoundRow {
+  return { course: r.course, date: r.date, score: r.score, playerName: player.name, slug: player.slug, href: "" };
+}
 
 type SortKey = "roundDate" | "course" | "tee" | "score" | "result";
 type SortDir = "asc" | "desc";
@@ -50,6 +41,8 @@ interface PlayerProfileClientProps {
   history: PlayerRound[];
   yearlyAverages: YearlyAverage[];
   allTimeTopRounds: TopRound[];
+  /** Career line over every season (null if the player has never played). */
+  careerStats: CareerStats | null;
   /** Tour and tournament wins, all seasons. */
   titles: PlayerTitle[];
   selectedYear: number;
@@ -62,6 +55,7 @@ export function PlayerProfileClient({
   history,
   yearlyAverages,
   allTimeTopRounds,
+  careerStats,
   titles,
   selectedYear,
   backHref,
@@ -100,13 +94,36 @@ export function PlayerProfileClient({
     };
   }, [filteredHistory]);
 
-  const distributionBuckets: DistributionBucket[] = useMemo(() => {
-    const scoreValues = filteredHistory.map((r) => r.score);
-    return SCORE_BUCKETS.map((b) => ({
-      range: b.range,
-      count: scoreValues.filter((s) => s >= b.min && s <= b.max).length,
-    }));
-  }, [filteredHistory]);
+  // Season rounds per course, for the Course Breakdown table (All only).
+  const courseRows: CourseBreakdownRow[] = useMemo(() => {
+    return COURSES.flatMap((course) => {
+      const rounds = history.filter((r) => r.course === course);
+      if (rounds.length === 0) return [];
+      const n = rounds.length;
+      const over = rounds.reduce(
+        (sum, r) => sum + r.score - (COURSE_RATINGS[course as Course][r.tee as Tee]?.cr ?? 36),
+        0
+      );
+      return [{
+        course,
+        avgScore: rounds.reduce((sum, r) => sum + r.score, 0) / n,
+        overRating: over / n,
+        bestRound: Math.min(...rounds.map((r) => r.score)),
+        totalRounds: n,
+      }];
+    });
+  }, [history]);
+
+  const seasonTopRounds = useMemo(
+    () =>
+      [...filteredHistory]
+        .sort((a, b) => a.score - b.score || a.roundDate.localeCompare(b.roundDate))
+        .slice(0, 5)
+        .map((r) => toTopRow({ course: r.course, date: r.roundDate, score: r.score }, profile)),
+    [filteredHistory, profile]
+  );
+  const allTimeRows = allTimeTopRounds.map((r) => toTopRow(r, profile));
+  const courseSuffix = selectedCourse === "All" ? "" : ` · ${selectedCourse}`;
 
   const sortedHistory = useMemo(() => {
     return [...filteredHistory].sort((a, b) => {
@@ -201,15 +218,11 @@ export function PlayerProfileClient({
             </CardContent>
           </Card>
 
-          {/* Season Averages by Year */}
-          <Card className="mt-6">
-            <CardHeader>
-              <CardTitle className="text-lg font-medium">Season Averages by Year</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <YearlyAveragesChart data={yearlyAverages} selectedYear={selectedYear} />
-            </CardContent>
-          </Card>
+          <PlayerCareerStats career={careerStats} yearlyAverages={yearlyAverages} className="mt-6" />
+
+          <Panel title="Season Averages by Year" className="mt-6">
+            <YearlyAveragesChart data={yearlyAverages} selectedYear={selectedYear} />
+          </Panel>
         </>
       ) : (
         <>
@@ -285,95 +298,45 @@ export function PlayerProfileClient({
             </CardContent>
           </Card>
 
-          {/* Course Breakdown tiles — All only */}
-          {selectedCourse === "All" && profile.courseStats.length > 0 && (
-            <Card className="mb-6">
-              <CardHeader>
-                <CardTitle className="text-lg font-medium">Course Breakdown</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {[...profile.courseStats].sort((a, b) => a.strokeAvg - b.strokeAvg).map((cs) => (
-                    <div
-                      key={cs.course}
-                      className="rounded-2xl border-2 bg-card p-3 text-center"
-                      style={{ borderColor: COURSE_COLORS[cs.course] + "40" }}
-                    >
-                      <p className="text-sm font-semibold" style={{ color: COURSE_COLORS[cs.course] }}>{cs.course}</p>
-                      <p className="mt-1 text-lg font-light">{cs.strokeAvg.toFixed(1)}</p>
-                      <p className="text-xs text-muted-foreground">avg score</p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Best: <span className="font-medium text-green-600">{cs.bestRound}</span>
-                        {" · "}{cs.gp} rounds
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          )}
+          {/* Course Breakdown + Score Distribution — same panels as the Statistics page */}
+          <div className="mb-6 grid gap-5 md:grid-cols-2">
+            {selectedCourse === "All" && courseRows.length > 0 && (
+              <Panel title="Course Breakdown">
+                <CourseBreakdownTable rows={courseRows} />
+              </Panel>
+            )}
+            <Panel
+              title={`Score Distribution${courseSuffix}`}
+              className={selectedCourse === "All" && courseRows.length > 0 ? "" : "md:col-span-2"}
+            >
+              <ScoreDistributionBars scores={filteredHistory.map((r) => r.score)} />
+            </Panel>
+          </div>
 
-          {/* Score Distribution */}
-          <Card className="mb-6">
-            <CardHeader>
-              <CardTitle className="text-lg font-medium">Score Distribution</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <DistributionChart data={distributionBuckets} />
-            </CardContent>
-          </Card>
+          <PlayerCareerStats career={careerStats} yearlyAverages={yearlyAverages} className="mb-6" />
 
-          {/* Season Averages by Year */}
-          <Card className="mb-6">
-            <CardHeader>
-              <CardTitle className="text-lg font-medium">Season Averages by Year</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <YearlyAveragesChart data={yearlyAverages} selectedYear={selectedYear} />
-            </CardContent>
-          </Card>
+          <Panel title="Season Averages by Year" className="mb-6">
+            <YearlyAveragesChart data={yearlyAverages} selectedYear={selectedYear} />
+          </Panel>
 
-          {/* Top 5 Best Rounds — all time */}
-          <Card className="mb-6">
-            <CardHeader>
-              <CardTitle className="text-lg font-medium">Top 5 Best Rounds &mdash; All Time</CardTitle>
-            </CardHeader>
-            <CardContent className="p-0">
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b text-muted-foreground">
-                      <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wide">#</th>
-                      <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wide">Course</th>
-                      <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wide">Date</th>
-                      <th className="px-4 py-2 text-right text-xs font-medium uppercase tracking-wide">Score</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {allTimeTopRounds.map((r, i) => (
-                      <tr key={`alltime-${r.date}-${r.course}-${r.score}`} className="border-b last:border-0 hover:bg-muted/50">
-                        <td className="px-4 py-2 text-muted-foreground">{i + 1}</td>
-                        <td className="px-4 py-2">
-                          <span className="text-xs font-medium" style={{ color: COURSE_COLORS[r.course] }}>{r.course}</span>
-                        </td>
-                        <td className="px-4 py-2 text-muted-foreground">
-                          {new Date(r.date + "T00:00:00").toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })}
-                        </td>
-                        <td className="px-4 py-2 text-right font-semibold text-green-600">{r.score}</td>
-                      </tr>
-                    ))}
-                    {allTimeTopRounds.length === 0 && (
-                      <tr>
-                        <td colSpan={4} className="px-4 py-6 text-center text-muted-foreground">
-                          No rounds recorded yet.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </CardContent>
-          </Card>
+          <Panel title="Top 5 Best Rounds" className="mb-6">
+            <div className="grid gap-6 sm:grid-cols-2">
+              <TopRoundsTable
+                heading={`${selectedYear}${courseSuffix}`}
+                rows={seasonTopRounds}
+                withYear={false}
+                emptyText="No rounds for this course."
+                showPlayer={false}
+              />
+              <TopRoundsTable
+                heading="All time"
+                rows={allTimeRows}
+                withYear
+                emptyText="No rounds recorded yet."
+                showPlayer={false}
+              />
+            </div>
+          </Panel>
 
           {/* Round History (sortable) */}
           <Card>
