@@ -26,10 +26,11 @@ export function PlayerTitles({ titles }: { titles: PlayerTitle[] }) {
           All champions &rarr;
         </Link>
       </div>
-      <ul className="flex flex-col gap-2.5">
+      {/* From sm up: a two-column grid, so the name column is as wide as the longest name and every row lines up. */}
+      <ul className="flex flex-col gap-3 sm:grid sm:grid-cols-[max-content_1fr] sm:items-center sm:gap-x-4 sm:gap-y-2.5">
         {groups.map((g) => (
-          <li key={g.tournament} className="flex flex-col gap-1.5 sm:flex-row sm:items-baseline sm:gap-3">
-            <span className="shrink-0 text-sm font-semibold sm:w-44">
+          <li key={g.tournament} className="flex flex-col gap-1.5 sm:contents">
+            <span className="text-sm font-semibold sm:whitespace-nowrap">
               {g.tournament} Champion
               {g.wins.length > 1 && <span className="ml-1 font-normal text-muted-foreground">&times;{g.wins.length}</span>}
             </span>
