@@ -83,6 +83,22 @@ export async function getPlayerTitles(playerName: string): Promise<PlayerTitle[]
   return titles.sort((a, b) => compareTournaments(a.tournament, b.tournament) || b.year - a.year);
 }
 
+/** Number of titles per player slug, for the badge on the player directory. Same name matching as `getPlayerTitles`. */
+export async function getTitleCounts(): Promise<Record<string, number>> {
+  const [rows, allPlayers] = await Promise.all([
+    db.select({ name: champions.name }).from(champions),
+    db.select({ name: players.name, slug: players.slug }).from(players),
+  ]);
+  const counts: Record<string, number> = {};
+  for (const row of rows) {
+    for (const winner of winnerNames(row.name)) {
+      const slug = allPlayers.find((p) => sameName(p.name, winner))?.slug;
+      if (slug) counts[slug] = (counts[slug] ?? 0) + 1;
+    }
+  }
+  return counts;
+}
+
 /** A new id per upload means a photo's URL never changes content, so it can be cached forever. */
 export function newPhoto(data: Buffer) {
   const id = randomUUID();

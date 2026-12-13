@@ -4,6 +4,7 @@ import { PlayerCard } from "@/components/players/player-card";
 import { YearDropdown } from "@/components/seasons/year-dropdown";
 import { getPlayersWithStats } from "@/lib/stats";
 import { getCommissionerSlug, resolveSeasonParam } from "@/lib/season-state";
+import { getTitleCounts } from "@/lib/champions";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -18,9 +19,11 @@ export default async function PlayersPage({
   const { year } = await searchParams;
   const { season, isActive } = await resolveSeasonParam(year);
 
-  const allPlayers = await getPlayersWithStats(season);
-
-  const commissionerSlug = await getCommissionerSlug(season);
+  const [allPlayers, commissionerSlug, titleCounts] = await Promise.all([
+    getPlayersWithStats(season),
+    getCommissionerSlug(season),
+    getTitleCounts(),
+  ]);
 
   const sorted = [...allPlayers].sort((a, b) => a.name.localeCompare(b.name));
   const hrefSuffix = isActive ? "" : `?year=${season}`;
@@ -75,6 +78,7 @@ export default async function PlayersPage({
                 key={player.id}
                 player={player}
                 commissionerSlug={commissionerSlug}
+                titles={titleCounts[player.slug] ?? 0}
                 hrefSuffix={hrefSuffix}
               />
             ))}

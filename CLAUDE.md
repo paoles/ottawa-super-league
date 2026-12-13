@@ -283,6 +283,7 @@ Handicap formula: `(Score - CR) * 113 / Slope`
   - Stats strip (border-t): GP · Avg · Hdcp · Rank — plain uniform text, no color coding; unranked shows "—"
   - No rounds: "No rounds played" in muted text
   - `hrefSuffix` prop (default `""`) is appended to `/players/{slug}` so archive views link to `/players/{slug}?year=YYYY`
+  - Titles badge: `absolute top-2 left-2` gold pill (`border-yellow-400 bg-yellow-50 text-yellow-600`, `Trophy` icon + `×N`) when `titles > 0` (prop, default 0). The page passes counts from `getTitleCounts()` in `src/lib/champions.ts` (all seasons, same exact-name matching as profile titles)
 - Page is dynamic (reads `searchParams.year`); not ISR
 
 ## Player Profile Design

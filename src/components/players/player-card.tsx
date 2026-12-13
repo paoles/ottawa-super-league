@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
+import { Trophy } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 
 interface PlayerCardPlayer {
@@ -18,6 +19,8 @@ interface PlayerCardProps {
   player: PlayerCardPlayer;
   hrefSuffix?: string;
   commissionerSlug?: string;
+  /** Tour and tournament wins, all seasons; shown as a trophy badge top-left. */
+  titles?: number;
 }
 
 function getInitials(name: string): string {
@@ -29,7 +32,7 @@ function getInitials(name: string): string {
     .toUpperCase();
 }
 
-export function PlayerCard({ player, hrefSuffix = "", commissionerSlug }: PlayerCardProps) {
+export function PlayerCard({ player, hrefSuffix = "", commissionerSlug, titles = 0 }: PlayerCardProps) {
   const { name, slug, isSocial, photoUrl, gp, strokeAvg, hdcpAvg, rank } = player;
   const isCommissioner = commissionerSlug !== undefined && slug === commissionerSlug;
 
@@ -39,6 +42,15 @@ export function PlayerCard({ player, hrefSuffix = "", commissionerSlug }: Player
         {isSocial && !isCommissioner && (
           <span className="absolute top-2 right-2 z-10 rounded border border-gray-300 bg-gray-100 px-1 py-px text-[11px] font-medium text-gray-600">
             Social
+          </span>
+        )}
+        {titles > 0 && (
+          <span
+            className="absolute top-2 left-2 z-10 flex items-center gap-0.5 rounded-full border border-yellow-400 bg-yellow-50 px-1.5 py-px text-[11px] font-bold text-yellow-600"
+            title={`${titles} ${titles === 1 ? "title" : "titles"}`}
+          >
+            <Trophy className="h-3 w-3" aria-hidden="true" />
+            <span className="sr-only">Titles: </span>&times;{titles}
           </span>
         )}
         {isCommissioner && (
