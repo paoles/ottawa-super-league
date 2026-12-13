@@ -1,15 +1,15 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ScoreTrendsChart } from "./score-trends-chart";
-import { DistributionChart } from "./distribution-chart";
-import { YearlyAveragesChart } from "@/components/charts/yearly-averages-chart";
-
 import Link from "next/link";
-import type { ScoreTrendPoint, CourseBreakdown, DistributionBucket } from "@/types";
+import { ScoreTrendsChart, type ChartPlayer } from "./score-trends-chart";
+import { SeasonRecords } from "./season-records";
+import { YearlyAveragesChart } from "@/components/charts/yearly-averages-chart";
+import { useSeasons } from "@/components/seasons/season-provider";
+import type { ScoreTrendPoint, CourseBreakdown } from "@/types";
 import type { YearlyAverage, TopRound } from "@/lib/stats";
-import { COURSES } from "@/lib/constants";
+import { COURSES, MIN_GAMES_FOR_RANK } from "@/lib/constants";
+import { computeLeagueRecords, shortName } from "@/lib/league-records";
 
 interface StatisticsClientProps {
   trends: ScoreTrendPoint[];
@@ -17,7 +17,10 @@ interface StatisticsClientProps {
   yearlyAverages: YearlyAverage[];
   allTimeTopRounds: TopRound[];
   selectedYear: number;
+  /** Player directory for this season: `/players` live, `/players?year=YYYY` archive. */
   playersHref?: string;
+  /** Appended to `/players/{slug}` for this season's rounds, e.g. `?year=2024`. */
+  playerHrefSuffix?: string;
 }
 
 const COURSE_COLORS: Record<string, string> = {
@@ -27,15 +30,23 @@ const COURSE_COLORS: Record<string, string> = {
   West: "#f59e0b",
 };
 
+/** Player line colours, given out by rounds played so regulars get the most distinct ones. */
+const PLAYER_COLORS = [
+  "#2563eb", "#f97316", "#9333ea", "#0d9488", "#dc2626",
+  "#65a30d", "#db2777", "#0ea5e9", "#92400e", "#4338ca",
+  "#ca8a04", "#64748b", "#c026d3", "#78716c", "#fb7185",
+];
+
+/** Lowest bucket first; colours run green to red. */
 const SCORE_BUCKETS = [
-  { range: "36-38", min: 36, max: 38 },
-  { range: "39-41", min: 39, max: 41 },
-  { range: "42-44", min: 42, max: 44 },
-  { range: "45-47", min: 45, max: 47 },
-  { range: "48-50", min: 48, max: 50 },
-  { range: "51-55", min: 51, max: 55 },
-  { range: "56-60", min: 56, max: 60 },
-  { range: "61+", min: 61, max: 999 },
+  { range: "36–38", min: 0, max: 38, color: "#16a34a" },
+  { range: "39–41", min: 39, max: 41, color: "#22c55e" },
+  { range: "42–44", min: 42, max: 44, color: "#84cc16" },
+  { range: "45–47", min: 45, max: 47, color: "#eab308" },
+  { range: "48–50", min: 48, max: 50, color: "#f59e0b" },
+  { range: "51–55", min: 51, max: 55, color: "#f97316" },
+  { range: "56–60", min: 56, max: 60, color: "#ef4444" },
+  { range: "61+", min: 61, max: 999, color: "#dc2626" },
 ];
 
 function median(values: number[]): number {
@@ -47,9 +58,96 @@ function median(values: number[]): number {
     : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
 }
 
-function formatDate(dateStr: string): string {
+function formatDate(dateStr: string, withYear = false): string {
   const d = new Date(dateStr + "T00:00:00");
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    ...(withYear ? { year: "numeric" } : {}),
+  });
+}
+
+function Panel({ title, className = "", children }: { title: string; className?: string; children: React.ReactNode }) {
+  return (
+    <section className={`flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-5 shadow-sm ${className}`}>
+      <h2 className="text-lg font-medium">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+/** Players who shot `score`, by short name, e.g. "Kevin S." or "Kevin S. +1". */
+function RoundHolder({ points, score, hrefSuffix }: { points: ScoreTrendPoint[]; score: number; hrefSuffix: string }) {
+  const holders = [...new Map(points.filter((p) => p.score === score).map((p) => [p.slug, p])).values()];
+  if (holders.length === 0) return null;
+  const first = holders[0];
+  return (
+    <p className="truncate text-xs">
+      <Link href={`/players/${first.slug}${hrefSuffix}`} className="font-medium text-primary hover:underline">
+        {shortName(first.playerName)}
+      </Link>
+      {holders.length > 1 && <span className="text-muted-foreground"> +{holders.length - 1}</span>}
+    </p>
+  );
+}
+
+function Stat({ value, label, valueClass = "", children }: { value: string | number; label: string; valueClass?: string; children?: React.ReactNode }) {
+  return (
+    <div className="flex flex-[1_1_110px] flex-col gap-0.5 bg-card px-2.5 py-3.5 text-center">
+      <p className={`text-2xl font-light ${valueClass}`}>{value}</p>
+      <p className="text-xs text-muted-foreground">{label}</p>
+      {children}
+    </div>
+  );
+}
+
+interface TopRoundRow {
+  playerName: string;
+  slug: string;
+  course: string;
+  date: string;
+  score: number;
+  href: string;
+}
+
+function TopRoundsTable({ heading, rows, withYear, emptyText }: { heading: string; rows: TopRoundRow[]; withYear: boolean; emptyText: string }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{heading}</h3>
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b text-[11px] text-muted-foreground">
+            <th scope="col" className="w-[10%] py-1 text-left font-medium">#</th>
+            <th scope="col" className="w-[72%] py-1 text-left font-medium">Player</th>
+            <th scope="col" className="w-[18%] py-1 text-right font-medium">Score</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y">
+          {rows.map((r, i) => (
+            <tr key={`${r.slug}-${r.date}-${r.score}-${i}`}>
+              <td className="py-2 align-top text-muted-foreground">{i + 1}</td>
+              <td className="py-2">
+                <div className="flex flex-col">
+                  <Link href={r.href} className="font-medium hover:text-primary hover:underline">
+                    {r.playerName}
+                  </Link>
+                  <span className="text-xs text-muted-foreground">
+                    <span style={{ color: COURSE_COLORS[r.course] }}>●</span> {r.course} · {formatDate(r.date, withYear)}
+                  </span>
+                </div>
+              </td>
+              <td className="py-2 text-right align-top font-bold text-green-700">{r.score}</td>
+            </tr>
+          ))}
+          {rows.length === 0 && (
+            <tr>
+              <td colSpan={3} className="py-6 text-center text-muted-foreground">{emptyText}</td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 export function StatisticsClient({
@@ -59,54 +157,88 @@ export function StatisticsClient({
   allTimeTopRounds,
   selectedYear,
   playersHref = "/players",
+  playerHrefSuffix = "",
 }: StatisticsClientProps) {
   const [selectedCourse, setSelectedCourse] = useState<string>("All");
+  const { activeSeason } = useSeasons();
 
   const filteredTrends = useMemo(
     () => (selectedCourse === "All" ? trends : trends.filter((t) => t.course === selectedCourse)),
     [trends, selectedCourse]
   );
 
+  // Colours come from the whole season, so a player keeps theirs across course filters.
+  const chartPlayers: ChartPlayer[] = useMemo(() => {
+    const counts = new Map<string, { name: string; rounds: number }>();
+    for (const t of trends) {
+      const c = counts.get(t.slug) ?? { name: t.playerName, rounds: 0 };
+      c.rounds++;
+      counts.set(t.slug, c);
+    }
+    return [...counts]
+      .sort(([, a], [, b]) => b.rounds - a.rounds || a.name.localeCompare(b.name))
+      .map(([slug, c], i) => ({ slug, name: c.name, rounds: c.rounds, color: PLAYER_COLORS[i % PLAYER_COLORS.length] }));
+  }, [trends]);
+
   const summaryStats = useMemo(() => {
     const scoreValues = filteredTrends.map((t) => t.score);
     if (scoreValues.length === 0) return null;
     const avg = Math.round((scoreValues.reduce((a, b) => a + b, 0) / scoreValues.length) * 10) / 10;
-    const activePlayers = new Set(filteredTrends.map((t) => t.playerName)).size;
     return {
       totalRounds: scoreValues.length,
       avgScore: avg,
       bestRound: Math.min(...scoreValues),
       worstRound: Math.max(...scoreValues),
       medianScore: median(scoreValues),
-      activePlayers,
+      players: new Set(filteredTrends.map((t) => t.slug)).size,
     };
   }, [filteredTrends]);
 
-  const distributionBuckets: DistributionBucket[] = useMemo(() => {
+  const distribution = useMemo(() => {
     const scoreValues = filteredTrends.map((t) => t.score);
-    return SCORE_BUCKETS.map((b) => ({
-      range: b.range,
+    const buckets = SCORE_BUCKETS.map((b) => ({
+      ...b,
       count: scoreValues.filter((s) => s >= b.min && s <= b.max).length,
     }));
+    const max = Math.max(1, ...buckets.map((b) => b.count));
+    return buckets.map((b) => ({ ...b, pct: (b.count / max) * 100 }));
   }, [filteredTrends]);
 
-  const topFiveRounds = useMemo(
+  const seasonTopRounds: TopRoundRow[] = useMemo(
     () =>
       [...filteredTrends]
         .sort((a, b) => a.score - b.score || a.date.localeCompare(b.date))
-        .slice(0, 5),
-    [filteredTrends]
+        .slice(0, 5)
+        .map((r) => ({ ...r, href: `/players/${r.slug}${playerHrefSuffix}` })),
+    [filteredTrends, playerHrefSuffix]
   );
 
+  // All-time rows open the profile on the season the round was played.
+  const allTimeRows: TopRoundRow[] = allTimeTopRounds.map((r) => {
+    const year = Number(r.date.slice(0, 4));
+    return { ...r, href: `/players/${r.slug}${year === activeSeason ? "" : `?year=${year}`}` };
+  });
+
+  // A single nine sees fewer rounds per player, so the bar is halved there.
+  const minRecordRounds =
+    selectedCourse === "All" ? MIN_GAMES_FOR_RANK : Math.ceil(MIN_GAMES_FOR_RANK / 2);
+  const seasonRecords = useMemo(
+    () => computeLeagueRecords(filteredTrends, minRecordRounds),
+    [filteredTrends, minRecordRounds]
+  );
+
+  const courseSuffix = selectedCourse !== "All" ? ` · ${selectedCourse}` : "";
+
   return (
-    <div>
+    <div className="flex flex-col gap-5">
       {/* Course filter pills */}
-      <div className="mb-6 flex gap-1.5">
+      <div className="flex gap-1.5">
         {["All", ...COURSES].map((course) => (
           <button
             key={course}
             onClick={() => setSelectedCourse(course)}
-            className={`flex-1 rounded-full py-1.5 text-sm font-medium transition-colors text-center ${
+            aria-pressed={selectedCourse === course}
+            className={`min-h-10 flex-1 rounded-full text-center text-sm font-medium transition-colors ${
               selectedCourse === course
                 ? "text-white"
                 : "border border-border bg-background text-muted-foreground hover:bg-muted"
@@ -123,236 +255,116 @@ export function StatisticsClient({
       </div>
 
       {trends.length === 0 && (
-        <div className="mb-6 rounded-lg border bg-muted/30 px-6 py-10 text-center text-muted-foreground">
+        <div className="rounded-lg border bg-muted/30 px-6 py-10 text-center text-muted-foreground">
           No rounds recorded yet.
         </div>
       )}
 
-      {/* Summary cards */}
+      {/* Season at a glance */}
       {summaryStats && (
-        <div className="mb-6 grid grid-cols-3 gap-2 sm:grid-cols-6">
-          <Card>
-            <CardContent className="p-3 text-center">
-              <p className="text-xl font-light">{summaryStats.totalRounds}</p>
-              <p className="text-xs text-muted-foreground">Rounds</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-3 text-center">
-              <p className="text-xl font-light">{summaryStats.avgScore.toFixed(1)}</p>
-              <p className="text-xs text-muted-foreground">Avg Score</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-3 text-center">
-              <p className="text-xl font-light text-green-600">{summaryStats.bestRound}</p>
-              <p className="text-xs text-muted-foreground">Best Round</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-3 text-center">
-              <p className="text-xl font-light text-red-500">{summaryStats.worstRound}</p>
-              <p className="text-xs text-muted-foreground">Worst Round</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-3 text-center">
-              <p className="text-xl font-light">{summaryStats.medianScore}</p>
-              <p className="text-xs text-muted-foreground">Median</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-3 text-center">
-              <p className="text-xl font-light">{summaryStats.activePlayers}</p>
-              <p className="text-xs text-muted-foreground">
-                {selectedCourse === "All" ? "Players" : "Active Players"}
-              </p>
-            </CardContent>
-          </Card>
+        <div className="flex flex-wrap gap-px overflow-hidden rounded-xl border bg-border shadow-sm">
+          <Stat value={summaryStats.totalRounds} label="Rounds" />
+          <Stat value={summaryStats.avgScore.toFixed(1)} label="Avg score" />
+          <Stat value={summaryStats.bestRound} label="Best round" valueClass="text-green-700">
+            <RoundHolder points={filteredTrends} score={summaryStats.bestRound} hrefSuffix={playerHrefSuffix} />
+          </Stat>
+          <Stat value={summaryStats.worstRound} label="Worst round" valueClass="text-red-600">
+            <RoundHolder points={filteredTrends} score={summaryStats.worstRound} hrefSuffix={playerHrefSuffix} />
+          </Stat>
+          <Stat value={summaryStats.medianScore} label="Median" />
+          <Stat value={summaryStats.players} label="Players" />
         </div>
       )}
 
-      {/* Players CTA */}
-      <Card className="mb-6 border-[#186732]/30 bg-[#186732]/5 py-0">
-        <CardContent className="flex flex-row items-center justify-between gap-2 px-3 py-2.5">
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium">Looking for individual stats?</p>
-            <p className="text-xs text-muted-foreground">Player summary &amp; round history.</p>
-          </div>
-          <Link
-            href={playersHref}
-            className="shrink-0 rounded-md bg-[#186732] px-4 py-2 text-center text-xs font-medium text-white hover:bg-[#186732]/90 leading-snug"
-          >
-            Player Profiles &rarr;
-          </Link>
-        </CardContent>
-      </Card>
+      {/* Season History + Season Records */}
+      {summaryStats && (
+        <div className="flex flex-col gap-5 lg:flex-row">
+          <Panel title={`Season History${selectedCourse !== "All" ? ` — ${selectedCourse}` : ""}`} className="lg:flex-[2]">
+            <ScoreTrendsChart data={filteredTrends} players={chartPlayers} playerHrefSuffix={playerHrefSuffix} />
+          </Panel>
+          <SeasonRecords
+            className="lg:flex-1"
+            playersHref={playersHref}
+            records={seasonRecords}
+            title={`Season Records${courseSuffix}`}
+            minRounds={minRecordRounds}
+            playerHrefSuffix={playerHrefSuffix}
+          />
+        </div>
+      )}
 
-      {/* Score Trends */}
-      <Card className="mb-8">
-        <CardHeader>
-          <CardTitle className="text-lg font-medium">
-            Season History{selectedCourse !== "All" ? ` \u2014 ${selectedCourse}` : ""}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ScoreTrendsChart data={filteredTrends} />
-        </CardContent>
-      </Card>
+      {/* Course Breakdown + Score Distribution */}
+      {summaryStats && (
+        <div className="grid gap-5 md:grid-cols-2">
+          {selectedCourse === "All" && (
+            <Panel title="Course Breakdown">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b text-[11px] uppercase tracking-wide text-muted-foreground">
+                    <th scope="col" className="w-[34%] py-1.5 pr-2 text-left font-medium">Course</th>
+                    <th scope="col" className="w-[16%] px-2 py-1.5 text-right font-medium">Avg</th>
+                    <th scope="col" className="w-[22%] px-2 py-1.5 text-right font-medium">Over rating</th>
+                    <th scope="col" className="w-[14%] px-2 py-1.5 text-right font-medium">Best</th>
+                    <th scope="col" className="w-[14%] py-1.5 pl-2 text-right font-medium">Rounds</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {[...courseBreakdowns]
+                    .sort((a, b) => a.avgScore - b.avgScore)
+                    .map((d) => (
+                      <tr key={d.course}>
+                        <th scope="row" className="py-2.5 pr-2 text-left font-medium">
+                          <span className="flex items-center gap-2">
+                            <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: COURSE_COLORS[d.course] }} />
+                            {d.course}
+                          </span>
+                        </th>
+                        <td className="px-2 py-2.5 text-right">{d.avgScore.toFixed(1)}</td>
+                        <td className="px-2 py-2.5 text-right text-muted-foreground">+{d.overRating.toFixed(1)}</td>
+                        <td className="px-2 py-2.5 text-right font-medium text-green-700">{d.bestRound}</td>
+                        <td className="py-2.5 pl-2 text-right text-muted-foreground">{d.totalRounds}</td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+              <p className="text-[11px] leading-snug text-muted-foreground">
+                Easiest to hardest. Over rating = strokes above the course rating for the tee played.
+              </p>
+            </Panel>
+          )}
 
-      {/* Course tiles - only for All */}
-      {selectedCourse === "All" && (
-        <Card className="mb-8">
-          <CardHeader>
-            <CardTitle className="text-lg font-medium">Course Breakdown</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {[...courseBreakdowns].sort((a, b) => a.avgScore - b.avgScore).map((d) => (
-                <div
-                  key={d.course}
-                  className="rounded-lg border p-3 text-center"
-                  style={{ borderColor: COURSE_COLORS[d.course] + "40" }}
-                >
-                  <p className="text-sm font-semibold" style={{ color: COURSE_COLORS[d.course] }}>
-                    {d.course}
-                  </p>
-                  <p className="mt-1 text-lg font-light">{d.avgScore.toFixed(1)}</p>
-                  <p className="text-xs text-muted-foreground">avg score</p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Best: <span className="text-green-600 font-medium">{d.bestRound}</span>
-                    {" \u00b7 "}
-                    {d.totalRounds} rounds
-                  </p>
+          <Panel title={`Score Distribution${courseSuffix}`} className={selectedCourse === "All" ? "" : "md:col-span-2"}>
+            <div className="flex flex-col gap-2.5">
+              {distribution.map((b) => (
+                <div key={b.range} className="flex items-center gap-2.5 text-[13px]">
+                  <span className="w-11 shrink-0 text-muted-foreground">{b.range}</span>
+                  <div className="h-4 flex-1">
+                    <div className="h-full rounded" style={{ width: `${b.pct}%`, backgroundColor: b.color }} />
+                  </div>
+                  <span className="w-6 shrink-0 text-right tabular-nums">{b.count}</span>
                 </div>
               ))}
             </div>
-          </CardContent>
-        </Card>
+          </Panel>
+        </div>
       )}
 
-      {/* Score Distribution */}
-      <Card className="mb-8">
-        <CardHeader>
-          <CardTitle className="text-lg font-medium">Score Distribution</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <DistributionChart data={distributionBuckets} />
-        </CardContent>
-      </Card>
-
-      {/* Season Averages by Year */}
-      <Card className="mb-8">
-        <CardHeader>
-          <CardTitle className="text-lg font-medium">Season Averages by Year</CardTitle>
-        </CardHeader>
-        <CardContent>
+      {/* Season Averages by Year + Top 5 */}
+      <div className="flex flex-col gap-5 lg:flex-row">
+        <Panel title="Season Averages by Year" className="lg:flex-1">
           <YearlyAveragesChart data={yearlyAverages} selectedYear={selectedYear} />
-        </CardContent>
-      </Card>
-
-      {/* Top 5 Best Rounds \u2014 selected season */}
-      <Card className="mb-8">
-        <CardHeader>
-          <CardTitle className="text-lg font-medium">
-            Top 5 Best Rounds &mdash; {selectedYear}
-            {selectedCourse !== "All" ? ` \u00b7 ${selectedCourse}` : ""}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b text-muted-foreground">
-                  <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wide">#</th>
-                  <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wide">Player</th>
-                  <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wide">Course</th>
-                  <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wide">Date</th>
-                  <th className="px-4 py-2 text-right text-xs font-medium uppercase tracking-wide">Score</th>
-                </tr>
-              </thead>
-              <tbody>
-                {topFiveRounds.map((r, i) => (
-                  <tr key={`${r.playerName}-${r.date}-${r.score}`} className="border-b last:border-0 hover:bg-muted/50">
-                    <td className="px-4 py-2 text-muted-foreground">{i + 1}</td>
-                    <td className="px-4 py-2 font-medium">{r.playerName}</td>
-                    <td className="px-4 py-2">
-                      <span
-                        className="text-xs font-medium"
-                        style={{ color: COURSE_COLORS[r.course] }}
-                      >
-                        {r.course}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2 text-muted-foreground">{formatDate(r.date)}</td>
-                    <td className="px-4 py-2 text-right font-semibold text-green-600">{r.score}</td>
-                  </tr>
-                ))}
-                {topFiveRounds.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-6 text-center text-muted-foreground">
-                      No data for this course.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+        </Panel>
+        <Panel title="Top 5 Best Rounds" className="lg:flex-[2]">
+          <div className="grid gap-6 sm:grid-cols-2">
+            <TopRoundsTable
+              heading={`${selectedYear}${courseSuffix}`}
+              rows={seasonTopRounds}
+              withYear={false}
+              emptyText="No rounds for this course."
+            />
+            <TopRoundsTable heading="All time" rows={allTimeRows} withYear emptyText="No rounds recorded yet." />
           </div>
-        </CardContent>
-      </Card>
-
-      {/* Top 5 Best Rounds \u2014 all time */}
-      <Card className="mb-8">
-        <CardHeader>
-          <CardTitle className="text-lg font-medium">Top 5 Best Rounds &mdash; All Time</CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b text-muted-foreground">
-                  <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wide">#</th>
-                  <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wide">Player</th>
-                  <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wide">Course</th>
-                  <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wide">Date</th>
-                  <th className="px-4 py-2 text-right text-xs font-medium uppercase tracking-wide">Score</th>
-                </tr>
-              </thead>
-              <tbody>
-                {allTimeTopRounds.map((r, i) => (
-                  <tr key={`alltime-${r.playerName}-${r.date}-${r.score}`} className="border-b last:border-0 hover:bg-muted/50">
-                    <td className="px-4 py-2 text-muted-foreground">{i + 1}</td>
-                    <td className="px-4 py-2 font-medium">{r.playerName}</td>
-                    <td className="px-4 py-2">
-                      <span
-                        className="text-xs font-medium"
-                        style={{ color: COURSE_COLORS[r.course] }}
-                      >
-                        {r.course}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2 text-muted-foreground">
-                      {new Date(r.date + "T00:00:00").toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })}
-                    </td>
-                    <td className="px-4 py-2 text-right font-semibold text-green-600">{r.score}</td>
-                  </tr>
-                ))}
-                {allTimeTopRounds.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-6 text-center text-muted-foreground">
-                      No rounds recorded yet.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Footer note */}
-      <div className="mb-4 rounded-lg border border-border bg-muted/40 px-4 py-3 text-center text-sm text-foreground">
-        Use the <span className="font-medium">course filters at the top</span> to narrow all results by course.
+        </Panel>
       </div>
     </div>
   );

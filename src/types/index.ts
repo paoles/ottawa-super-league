@@ -58,8 +58,10 @@ export interface PlayerRound {
 export interface ScoreTrendPoint {
   date: string;
   playerName: string;
+  slug: string;
   score: number;
   course: string;
+  result: "W" | "L" | "T";
 }
 
 export interface CourseBreakdown {
@@ -68,6 +70,8 @@ export interface CourseBreakdown {
   bestRound: number;
   avgHdcp: number;
   totalRounds: number;
+  /** Average strokes above the course rating of the tee each round was played from. */
+  overRating: number;
 }
 
 export interface DistributionBucket {

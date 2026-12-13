@@ -67,7 +67,7 @@ npx vercel env pull .env.vercel.production --environment=production  # Pull prod
 - Every season-scoped function in `src/lib/stats.ts` takes a **required** `season: number`: `getLeaderboardData`, `getPlayerProfile`, `getPlayerHistory`, `getScoreTrends`, `getCourseBreakdowns`, `getScoreDistribution`, `getLeagueSummary`, `getPlayersWithStats`
 - Cross-season aggregates (NOT season-scoped) live in the same file:
   - `getLeagueYearlyAverages()` and `getPlayerYearlyAverages(slug)` both return `YearlyAverage[]` (`{ year, average: number | null, rounds }`) with one row per season in the `seasons` table (ascending). Years with no rounds get `average: null` so the chart's X-axis stays consistent across players. Implementation uses Drizzle `sql` aggregates: `CAST(substr(roundDate, 1, 4) AS INTEGER) AS year` + `AVG(score)` + `COUNT(*)` GROUP BY year. Player variant adds `.innerJoin(players, eq(scores.playerId, players.id)).where(eq(players.slug, slug))`.
-  - `getTopRoundsAllTime(limit = 5)` returns `TopRound[]` (`{ playerName, course, date, score }`) sorted by `score asc, date asc` LIMIT `limit`. Powers the "Top 5 Best Rounds — All Time" card on `/statistics`.
+  - `getTopRoundsAllTime(limit = 5)` returns `TopRound[]` (`{ playerName, slug, course, date, score }`) sorted by `score asc, date asc` LIMIT `limit`. Powers the "Top 5 Best Rounds — All Time" card on `/statistics`.
   - `getPlayerTopRoundsAllTime(slug, limit = 5)` is the per-player variant; same shape, filtered by `players.slug = slug`. Powers the "Top 5 Best Rounds — All Time" card on `/players/[slug]`.
   - `YearlyAverage` and `TopRound` types are exported from `src/lib/stats.ts` (not from `src/types/`).
 - `getLeaderboardData` excludes 0-GP rows (historical-only players don't appear on seasons where they didn't play); `getPlayersWithStats` also filters `gp > 0`
@@ -78,7 +78,7 @@ npx vercel env pull .env.vercel.production --environment=production  # Pull prod
 - Component props for reusability:
   - `LeaderboardTable` / `LeaderboardCard`: `playerHrefSuffix?: string` (default `""`) — appended after `/players/{slug}`, e.g. `?year=2024`. Plus `commissionerSlug?: string`.
   - `PlayerCard`: `hrefSuffix?: string` (default `""`), `commissionerSlug?: string`.
-  - `StatisticsClient`: only `playersHref?: string` (default `/players`). Heading, divider, and bottom archive/history pills now live in the page (`statistics/page.tsx`), not the client component. Component is body-only.
+  - `StatisticsClient`: `playersHref?: string` (default `/players`) and `playerHrefSuffix?: string` (default `""`). Heading, divider, and the footer pills (Player Profiles, Our History) live in the page (`statistics/page.tsx`), not the client component. Component is body-only.
   - `PlayerProfileClient`: `backHref?: string`, `commissionerSlug?: string`. Embeds `<YearDropdown />` in its header row. Does not accept or render a season label — title is the player name regardless of year.
 - Score mutation routes (`/api/scores`, `/api/admin/scores/[id]`): always revalidate the live ISR-eligible paths (`/`, `/leaderboard`, `/statistics`, `/players`, `/players/{slug}`). Archive views are dynamic so don't need explicit revalidation — they always render fresh.
 - Import pipeline: `scripts/import-past-data.ts` reads 2023/2024 sheets from `Past Data.xlsx`, normalizes Meadows N/E/S/W → North/East/South/West, resolves short names via per-sheet J/K alias column map, coerces out-of-year dates to the sheet's year, recomputes handicap via `calculateHandicapDiff()`, and is idempotent (deletes existing `LIKE '2023-%' OR '2024-%'` rows before re-inserting). `(Social)` suffix in alias column K sets `isSocial: true`
@@ -172,30 +172,32 @@ Handicap formula: `(Score - CR) * 113 / Slope`
 
 ## Statistics Page Design
 
-- Server page (`statistics/page.tsx`) reads `searchParams.year` via `resolveSeasonParam`, fetches `getScoreTrends(season)` + `getCourseBreakdowns(season)` + `getLeagueYearlyAverages()` + `getTopRoundsAllTime(5)` (last two are NOT season-scoped — pull all years), renders heading row (`<h1>Statistics</h1>` + `<YearDropdown />`) + green divider + `<StatisticsClient />` body + footer "Our History" pill
+- Server page (`statistics/page.tsx`) reads `searchParams.year` via `resolveSeasonParam`, fetches `getScoreTrends(season)` + `getCourseBreakdowns(season)` + `getLeagueYearlyAverages()` + `getTopRoundsAllTime(5)` (last two are NOT season-scoped — pull all years), renders heading row (`<h1>Statistics</h1>` + `<YearDropdown />`) + green divider + `<StatisticsClient />` body + footer pills: **Player Profiles →** (solid primary, `Users` icon, → `playersHref`) and **Our History** (outline)
 - Heading lives in the page, not the client component — `StatisticsClient` is body-only and starts at the course filter pills
-- `StatisticsClient` is a `"use client"` component owning `selectedCourse` state; the season-scoped sections (summary cards, Season History, Course Breakdown, Score Distribution, Top 5 — selected season) react to the course filter; the cross-season sections (Season Averages by Year, Top 5 — All Time) do not. Props: `{ trends, courseBreakdowns, yearlyAverages, allTimeTopRounds, selectedYear, playersHref }`
-- Course filter pills: `All | North | East | West | South` — active pill uses course color or primary green for All
+- `StatisticsClient` is a `"use client"` component owning `selectedCourse` state. Props: `{ trends, courseBreakdowns, yearlyAverages, allTimeTopRounds, selectedYear, playersHref, playerHrefSuffix }` (`playersHref` = `/players` live / `/players?year=YYYY` archive; `playerHrefSuffix` = `""` live / `?year=YYYY` archive). Season-scoped sections follow the course filter; Season Averages by Year and Top 5 — All Time do not
+- **Every player name links to the player's profile** (`/players/{slug}{playerHrefSuffix}`): summary-strip holders, Season Records holders, Top 5 rows, and the chart's "View profile" links for selected players. Keep it that way when adding sections
+- Layout (`flex flex-col gap-5`), from the design canvas "Stats page redesign":
+  1. Course filter pills: `All | North | East | West | South` — active pill uses course color or primary green for All
+  2. Season-at-a-glance strip: one bordered block of 6 stats (`flex-wrap gap-px bg-border`, each `flex-[1_1_110px]`): Rounds · Avg score · Best round (green, holder short name like "Kevin S.", ` +N` for ties) · Worst round (red, holder) · Median · Players
+  3. Row (`lg:flex-row`): **Season History** panel (`lg:flex-[2]`) + **Season Records** list (`lg:flex-1`); stacked below `lg`
+  4. Grid `md:grid-cols-2`: **Course Breakdown** table (All only) + **Score Distribution** (spans both columns when a course is selected)
+  5. Row (`lg:flex-row`): **Season Averages by Year** (`lg:flex-1`) + **Top 5 Best Rounds** (`lg:flex-[2]`) holding two tables side by side (`sm:grid-cols-2`): `{year}` (+ ` · {Course}`) and `All time`
+- Panels: `rounded-xl border bg-card p-5 shadow-sm`, title `text-lg font-medium` (local `Panel` helper)
 - Course colors: North=#10b981 (emerald), South=#f43f5e (rose), East=#3b82f6 (blue), West=#f59e0b (amber) — matches score input form tiles
-- Summary cards (3-col mobile / 6-col desktop, `p-3`): Rounds · Avg Score · Best Round (green) · Worst Round (red) · Median · Active Players
-- Player profiles CTA (compact single-row card, `py-2.5`, `mb-6`) appears after summary cards, links to `playersHref` (`/players` for live, `/players?year=YYYY` for archive)
-- Section order: Season History → Course Breakdown (All only) → Score Distribution → Season Averages by Year → Top 5 Best Rounds (selected season) → Top 5 Best Rounds (All Time) → footer note. The "Our History" pill below the body lives in the page wrapper.
-- Footer note: styled box (`rounded-lg border bg-muted/40 px-4 py-3`) with bolded "course filters at the top"
-- Top 5 Best Rounds tables (two stacked cards, both with the same column layout): muted uppercase header, columns: # · Player · Course (color-coded) · Date · Score (green)
-  - **Selected-season** card title: `Top 5 Best Rounds — {selectedYear}` with optional ` · {Course}` suffix when a course pill is active. Data is filtered + sorted client-side from `trends`.
-  - **All-Time** card title: `Top 5 Best Rounds — All Time`. Data comes from `getTopRoundsAllTime(5)` (server-fetched, ignores selected year and course filter). Date column shows `MMM D, YYYY` (year included to disambiguate cross-season).
-- Course Breakdown: 4 tiles (2x2 → 4-col), sorted easiest→hardest by avg score; shows avg score + best round + total rounds; visible on "All" only
-- Score Distribution: horizontal bar chart (layout="vertical"), score ranges on Y-axis (low/green at bottom, high/red at top); color-coded green→red per bucket; visually aligned with Season History Y-axis
-- Season History (renamed from "Score Trends"): responsive line chart of within-season league averages, filtered by selected course; title updates to "Season History — East" etc. (no suffix on "All")
-  - All viewports: individual player lines (thin, mobile 55% / desktop 35% opacity) as background context + bold League Avg on top
-  - Mobile: subtitle caption shown; no legend. Desktop: compact legend shown
-  - Linear regression trendline on League Avg: dashed green line (strokeDasharray="6 3", 50% opacity)
-  - Chart height: `h-[280px] sm:h-[400px]`; x-axis tick density adapts (~5 mobile, ~10 desktop)
-  - `isMobile` detected via `useEffect` + `resize` listener
-  - Chart margin: `{left: -8, right: 20, bottom: -8}`; YAxis `width={30}`; tick fontSize `isMobile ? 11 : 13`
-- Season Averages by Year: cross-season `<YearlyAveragesChart />` (in `src/components/charts/`); always shows one bar per known season (2023–2026) regardless of `selectedCourse`; selected year rendered in solid `#186732`, others muted to `#18673259`. Bar values labeled on top via `<LabelList>`; tooltip reads `Avg X.X · N rounds` (or "No rounds played" when null). Y-axis domain computed from data (`[floor(min)-4, ceil(max)+2]`) so the smallest bar still has visible height. `average` is null for years with no rounds — Recharts skips the bar entirely, but the year label still appears on the X-axis. Card height `h-[220px] sm:h-[280px]`. The chart never filters by course — pure season-to-season comparison.
-- Section card titles: `text-lg font-medium`
-- `ScoreTrendPoint` type includes `course: string` to enable client-side filtering
+- **Season Records** (`src/components/statistics/season-records.tsx`, logic in `src/lib/league-records.ts` → `computeLeagueRecords(points, minRounds)`): compact `divide-y` list, each row = label (xs muted) + holder link(s) on the left, value (`text-xl font-light`) on the right. Heading has an **All players →** link to `playersHref`. Records: Most Rounds · Most Wins · Best Win % · Lowest Average · Most Improved (first-half avg minus second-half avg, shown as `−4.2`) · Most Sub-40 Rounds. Computed client-side from `trends`, so it follows the course filter. Win %, average and improvement need `MIN_GAMES_FOR_RANK` (10) rounds on All, half that (5) on a single course. Ties list up to 2 names then `+N more`
+- **Course Breakdown**: plain table, rows sorted easiest→hardest by avg; columns Course (color dot) · Avg · Over rating · Best (green) · Rounds. `overRating` = avg of `score − course rating of the tee played`, computed in `getCourseBreakdowns` (on `CourseBreakdown`)
+- **Score Distribution**: plain div bars (not Recharts), lowest bucket on top, green→red; bar width relative to the biggest bucket, count on the right. (`DistributionChart` is still used by the player profile.)
+- **Season History** (`score-trends-chart.tsx`, `ScoreTrendsChart`; props `data`, `players: ChartPlayer[]`, `playerHrefSuffix`):
+  - Smooth `type="monotone"` lines, `connectNulls`. One line per player (each player's avg per round day) + bold green League avg (#186732, width 3.5, on top) + dashed green linear trend
+  - Player colours come from `PLAYER_COLORS` in `statistics-client.tsx`, handed out by season rounds played (regulars first) across the whole season, so a player keeps their colour across course filters
+  - Player lines are faded (30% desktop / 40% mobile) until focused. Focus = hovered player, else the selected set; focused lines go full opacity and thicker, the rest drop to 12%
+  - Select by clicking a name chip in the key under the chart or the line itself (each player has a transparent 14px "hit" line on top). Selected players get "View profile" links + Clear under the key
+  - **Players** filter button (shadcn `Popover`): All / 10+ rounds / None shortcuts + a checkbox per player (shows/hides lines; hiding a player also deselects it); button shows `visible/total`
+  - Custom tooltip: date, League avg, then the visible players who played that day sorted by score
+  - Y domain from the data rounded to 5s (ticks every 5), Par reference line at 36; height `h-[280px] sm:h-[360px]`; `isMobile` via `resize` listener
+- Season Averages by Year: cross-season `<YearlyAveragesChart />` (in `src/components/charts/`); one bar per known season regardless of `selectedCourse`; selected year solid `#186732`, others `#18673259`; values labeled via `<LabelList>`; tooltip `Avg X.X · N rounds` (or "No rounds played" when null); Y domain `[floor(min)-4, ceil(max)+2]`; height `h-[220px] sm:h-[280px]`
+- Top 5 tables: columns # · Player (name link + second line `● Course · date`) · Score (green). Season rows are filtered + sorted client-side from `trends`; All-time rows come from `getTopRoundsAllTime(5)` and link to the profile on the season the round was played (`?year=` dropped for the active season, via `useSeasons()`), date shown as `MMM D, YYYY`
+- `ScoreTrendPoint` type includes `course` (client-side filtering), `slug` (profile links) and `result` (`W | L | T`, computed server-side in `getScoreTrends` with `computeWinLossTie` over the whole season)
 
 ## About Pages Design
 

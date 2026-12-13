@@ -2,7 +2,7 @@ import { db } from "./db";
 import { players, scores } from "./db/schema";
 import { eq, asc, sql } from "drizzle-orm";
 import { computeWinLossTie } from "./win-loss";
-import { MIN_GAMES_FOR_RANK, COURSES } from "./constants";
+import { MIN_GAMES_FOR_RANK, COURSES, COURSE_RATINGS, type Tee } from "./constants";
 import { seasonWhereClause } from "./season";
 import { getSeasonState } from "./season-state";
 import type {
@@ -53,6 +53,7 @@ export async function getLeagueYearlyAverages(): Promise<YearlyAverage[]> {
 
 export type TopRound = {
   playerName: string;
+  slug: string;
   course: string;
   date: string;
   score: number;
@@ -62,6 +63,7 @@ export async function getTopRoundsAllTime(limit: number = 5): Promise<TopRound[]
   const rows = await db
     .select({
       playerName: players.name,
+      slug: players.slug,
       course: scores.course,
       date: scores.roundDate,
       score: scores.score,
@@ -81,6 +83,7 @@ export async function getPlayerTopRoundsAllTime(
   const rows = await db
     .select({
       playerName: players.name,
+      slug: players.slug,
       course: scores.course,
       date: scores.roundDate,
       score: scores.score,
@@ -377,23 +380,28 @@ export async function getScoreTrends(
 ): Promise<ScoreTrendPoint[]> {
   const allScores = await db
     .select({
+      id: scores.id,
       playerId: scores.playerId,
       roundDate: scores.roundDate,
       course: scores.course,
       score: scores.score,
+      createdAt: scores.createdAt,
     })
     .from(scores)
     .where(seasonWhereClause(season))
-    .orderBy(asc(scores.roundDate));
+    .orderBy(asc(scores.roundDate), asc(scores.id));
 
   const allPlayers = await db.select().from(players);
-  const playerMap = new Map(allPlayers.map((p) => [p.id, p.name]));
+  const playerMap = new Map(allPlayers.map((p) => [p.id, p]));
+  const wlt = computeWinLossTie(allScores);
 
   return allScores.map((s) => ({
     date: s.roundDate,
-    playerName: playerMap.get(s.playerId) || "Unknown",
+    playerName: playerMap.get(s.playerId)?.name ?? "Unknown",
+    slug: playerMap.get(s.playerId)?.slug ?? "",
     score: s.score,
     course: s.course,
+    result: wlt.get(s.id) ?? "L",
   }));
 }
 
@@ -403,6 +411,7 @@ export async function getCourseBreakdowns(
   const allScores = await db
     .select({
       course: scores.course,
+      tee: scores.tee,
       score: scores.score,
       handicapDiff: scores.handicapDiff,
     })
@@ -417,6 +426,9 @@ export async function getCourseBreakdowns(
 
     const scoreValues = courseScores.map((s) => s.score);
     const hdcpValues = courseScores.map((s) => s.handicapDiff);
+    const overValues = courseScores.map(
+      (s) => s.score - (COURSE_RATINGS[course][s.tee as Tee] ?? COURSE_RATINGS[course].White).cr
+    );
 
     breakdowns.push({
       course,
@@ -430,6 +442,8 @@ export async function getCourseBreakdowns(
           (hdcpValues.reduce((a, b) => a + b, 0) / courseScores.length) * 100
         ) / 100,
       totalRounds: courseScores.length,
+      overRating:
+        Math.round((overValues.reduce((a, b) => a + b, 0) / courseScores.length) * 10) / 10,
     });
   }
 
