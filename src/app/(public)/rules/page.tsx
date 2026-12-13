@@ -76,7 +76,7 @@ const RULES_SECTIONS = [
       },
       {
         name: "League Ranking",
-        text: "Players must complete a minimum of ten (10) league rounds to receive an official numerical ranking. Players with fewer than ten rounds will appear on the leaderboard but remain unranked.",
+        text: "Players must complete a minimum of ten (10) league rounds to receive an official numerical ranking. Ranked players are ordered by handicap average (the average of their handicap differentials), lowest first, with stroke average breaking ties. Players with fewer than ten rounds will appear on the leaderboard but remain unranked.",
       },
     ],
   },
