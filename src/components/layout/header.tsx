@@ -104,8 +104,8 @@ function HeaderInner() {
             href="/scores"
             className={`ml-3 rounded-full px-5 py-2.5 text-sm font-bold shadow-primary transition-colors ${
               pathname === "/scores"
-                ? "bg-[#026118] ring-2 ring-[#58af16] text-primary-foreground"
-                : "bg-[#026118] ring-2 ring-[#58af16] text-primary-foreground hover:bg-[#026118]/90"
+                ? "bg-primary text-primary-foreground"
+                : "bg-primary text-primary-foreground hover:bg-primary/90"
             }`}
           >
             Input Score
@@ -124,7 +124,7 @@ function HeaderInner() {
         <div className="flex items-center gap-2 md:hidden">
           <Link
             href="/scores"
-            className="rounded-full bg-[#026118] ring-2 ring-[#58af16] px-3.5 py-1.5 text-sm font-bold text-primary-foreground shadow-primary"
+            className="rounded-full bg-primary px-3.5 py-1.5 text-sm font-bold text-primary-foreground shadow-primary"
           >
             Input Score
           </Link>
@@ -188,7 +188,7 @@ function HeaderInner() {
                 <Link
                   href="/scores"
                   onClick={() => setOpen(false)}
-                  className="mt-2 mx-4 rounded-full bg-[#026118] ring-2 ring-[#58af16] px-4 py-2.5 text-center text-base font-bold shadow-primary text-primary-foreground transition-colors hover:bg-[#026118]/90"
+                  className="mt-2 mx-4 rounded-full bg-primary px-4 py-2.5 text-center text-base font-bold shadow-primary text-primary-foreground transition-colors hover:bg-primary/90"
                 >
                   Input Score
                 </Link>
