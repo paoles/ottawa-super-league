@@ -103,7 +103,7 @@ export default function RulesPage() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 pb-16">
       <h1
-        className="text-center text-4xl font-bold text-primary"
+        className="text-center text-4xl font-bold text-primary sm:text-[2.75rem]"
         style={{ fontFamily: "var(--font-dancing-script)", WebkitTextStroke: "0.8px currentColor" }}
       >
         Our Rules
@@ -156,7 +156,7 @@ export default function RulesPage() {
       </div>
 
       {/* Footer Note */}
-      <div className="mx-auto mt-8 max-w-3xl rounded-lg border bg-muted/40 px-4 py-3">
+      <div className="mx-auto mt-8 max-w-3xl rounded-2xl bg-card px-4 py-3 shadow-soft">
         <p className="text-sm text-muted-foreground">
           <strong>Note:</strong> These rules are subject to amendment at the Annual General Meeting or by
           Commissioner ruling. All members will be notified of any mid-season changes.

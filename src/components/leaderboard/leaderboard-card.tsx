@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
+import { CommissionerBadge, SocialBadge, medalClass, winPctTextClass } from "@/components/shared/badges";
 import type { LeaderboardRow } from "@/types";
 
 interface LeaderboardCardProps {
@@ -8,52 +9,42 @@ interface LeaderboardCardProps {
   commissionerSlug?: string;
 }
 
-function rankBadgeClass(rank: number | null): string {
-  if (rank === 1) return "bg-yellow-100 text-yellow-600 border border-yellow-400";
-  if (rank === 2) return "bg-slate-100 text-slate-500 border border-slate-400";
-  if (rank === 3) return "bg-amber-100 text-amber-700 border border-amber-500";
-  return "bg-primary/10 text-primary";
-}
-
-function winPctClass(pct: number): string {
-  if (pct >= 60) return "text-green-600";
-  if (pct >= 30) return "text-orange-500";
-  return "text-red-500";
-}
-
 export function LeaderboardCard({ row, playerHrefSuffix = "", commissionerSlug }: LeaderboardCardProps) {
   if (row.gp === 0) return null;
 
   return (
     <Link href={`/players/${row.slug}${playerHrefSuffix}`}>
-      <Card className="py-0 shadow-md transition-shadow hover:shadow-lg">
-        <CardContent className="px-3 py-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${rankBadgeClass(row.rank)}`}>
+      <Card className="py-0 transition-shadow hover:shadow-card-hover">
+        <CardContent className="px-4 py-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <div
+                className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full text-sm font-bold ${
+                  medalClass(row.rank) ?? "bg-muted text-primary"
+                }`}
+              >
                 {row.rank ?? "—"}
               </div>
-              <div className="flex items-center gap-1.5">
-                <p className="text-base font-medium leading-tight">{row.name}</p>
-                {row.isSocial && (
-                  <span className="rounded border border-gray-300 bg-gray-100 px-1.5 py-0.5 text-xs font-medium text-gray-600">Social</span>
-                )}
-                {commissionerSlug && row.slug === commissionerSlug && (
-                  <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 border-yellow-400 bg-transparent text-[10px] font-bold text-yellow-500">C</span>
-                )}
+              <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                <p className="text-base font-semibold leading-tight">{row.name}</p>
+                {row.isSocial && <SocialBadge />}
+                {commissionerSlug && row.slug === commissionerSlug && <CommissionerBadge />}
               </div>
             </div>
-            <div className="flex items-baseline gap-2 text-right">
-              <span className="text-sm text-muted-foreground">Avg {row.strokeAvg.toFixed(1)}</span>
-              <span className="text-base font-semibold">{row.hdcpAvg.toFixed(1)}<span className="ml-0.5 text-xs font-normal text-muted-foreground">hdcp</span></span>
+            <div className="flex shrink-0 items-baseline gap-2 text-right">
+              <span className="text-[13px] text-muted-foreground">Avg <span className="font-bold text-foreground">{row.strokeAvg.toFixed(1)}</span></span>
+              <span className="rounded-full bg-primary/15 px-2.5 py-0.5 text-[15px] font-bold text-primary">
+                {row.hdcpAvg.toFixed(1)}
+                <span className="ml-0.5 text-[11px] font-medium text-primary/80">hdcp</span>
+              </span>
             </div>
           </div>
 
-          <div className="mt-1.5 flex items-center justify-between text-[13px] text-muted-foreground">
+          <div className="mt-2 flex items-center justify-between text-[13px] text-muted-foreground">
             <span>
               {row.gp} GP
-              {" "}·{" "}Best <span className="font-medium text-green-600">{row.bestRound}</span>
-              {" "}·{" "}Worst <span className="font-medium text-red-500">{row.worstRound}</span>
+              {" "}·{" "}Best <span className="font-semibold text-green-700">{row.bestRound}</span>
+              {" "}·{" "}Worst <span className="font-semibold text-red-600">{row.worstRound}</span>
             </span>
             <span>
               <span>{row.wins}</span>
@@ -61,7 +52,7 @@ export function LeaderboardCard({ row, playerHrefSuffix = "", commissionerSlug }
               <span>{row.losses}</span>
               <span>-</span>
               <span>{row.ties}</span>
-              {" "}·{" "}<span className={`font-medium ${winPctClass(row.winPct)}`}>{row.winPct.toFixed(0)}%</span>
+              {" "}·{" "}<span className={`font-semibold ${winPctTextClass(row.winPct)}`}>{row.winPct.toFixed(0)}%</span>
             </span>
           </div>
         </CardContent>

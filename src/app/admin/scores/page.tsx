@@ -33,7 +33,7 @@ export default async function AdminScoresPage() {
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Scores</h1>
 
-      <div className="rounded-md border bg-white">
+      <div className="overflow-hidden rounded-card bg-white shadow-card">
         <Table>
           <TableHeader>
             <TableRow>

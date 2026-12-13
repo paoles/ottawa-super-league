@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { CommissionerBadge, SocialBadge } from "@/components/shared/badges";
 import { PlayerHistoryChart } from "./player-history-chart";
 import { DistributionChart } from "@/components/statistics/distribution-chart";
 import { YearlyAveragesChart } from "@/components/charts/yearly-averages-chart";
@@ -148,7 +149,7 @@ export function PlayerProfileClient({
             <path d="M15 18l-6-6 6-6" />
           </svg>
         </button>
-        <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/10 text-xl font-bold text-primary ring-2 ring-primary/20">
+        <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted text-xl font-bold text-primary ring-2 ring-primary ring-offset-2 ring-offset-background">
           {profile.photoUrl ? (
             <Image
               src={profile.photoUrl}
@@ -164,9 +165,9 @@ export function PlayerProfileClient({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-light">{profile.name}</h1>
-            {profile.isSocial && <Badge variant="secondary">Social</Badge>}
+            {profile.isSocial && <SocialBadge />}
             {commissionerSlug && profile.slug === commissionerSlug && (
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 border-yellow-400 bg-transparent text-[10px] font-bold text-yellow-500">C</span>
+              <CommissionerBadge size="md" />
             )}
           </div>
           <p className="text-sm text-muted-foreground">
@@ -191,7 +192,7 @@ export function PlayerProfileClient({
 
       {profile.gp === 0 ? (
         <>
-          <Card className="border-dashed bg-muted/30">
+          <Card className="border-2 border-dashed border-border bg-card/60 shadow-none">
             <CardContent className="px-6 py-10 text-center">
               <p className="text-base font-medium text-foreground">No rounds played in this season.</p>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -218,10 +219,10 @@ export function PlayerProfileClient({
               <button
                 key={course}
                 onClick={() => setSelectedCourse(course)}
-                className={`flex-1 rounded-full py-1.5 text-sm font-medium transition-colors text-center ${
+                className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-2 text-sm transition-colors text-center ${
                   selectedCourse === course
-                    ? "text-white"
-                    : "border border-border bg-background text-muted-foreground hover:bg-muted"
+                    ? "font-semibold text-white shadow-soft"
+                    : "bg-card font-medium text-foreground/80 shadow-soft hover:bg-muted"
                 }`}
                 style={
                   selectedCourse === course
@@ -229,6 +230,9 @@ export function PlayerProfileClient({
                     : undefined
                 }
               >
+                {course !== "All" && selectedCourse !== course && (
+                  <span className="hidden h-2 w-2 shrink-0 rounded-full sm:inline-block" style={{ backgroundColor: COURSE_COLORS[course] }} aria-hidden="true" />
+                )}
                 {course}
               </button>
             ))}
@@ -238,27 +242,27 @@ export function PlayerProfileClient({
           {summaryStats && (
             <div className="mb-6 grid grid-cols-3 gap-2 sm:grid-cols-6">
               <Card><CardContent className="p-3 text-center">
-                <p className="text-lg font-light">{summaryStats.strokeAvg.toFixed(1)}</p>
+                <p className="text-lg font-bold">{summaryStats.strokeAvg.toFixed(1)}</p>
                 <p className="text-xs text-muted-foreground">Avg</p>
               </CardContent></Card>
               <Card><CardContent className="p-3 text-center">
-                <p className="text-lg font-light">{summaryStats.hdcpAvg.toFixed(1)}</p>
+                <p className="text-lg font-bold">{summaryStats.hdcpAvg.toFixed(1)}</p>
                 <p className="text-xs text-muted-foreground">Hdcp</p>
               </CardContent></Card>
               <Card><CardContent className="p-3 text-center">
-                <p className="text-lg font-light text-green-600">{summaryStats.bestRound}</p>
+                <p className="text-lg font-bold text-green-700">{summaryStats.bestRound}</p>
                 <p className="text-xs text-muted-foreground">Best</p>
               </CardContent></Card>
               <Card><CardContent className="p-3 text-center">
-                <p className="text-lg font-light text-red-500">{summaryStats.worstRound}</p>
+                <p className="text-lg font-bold text-red-600">{summaryStats.worstRound}</p>
                 <p className="text-xs text-muted-foreground">Worst</p>
               </CardContent></Card>
               <Card><CardContent className="p-3 text-center">
-                <p className="text-lg font-light">{summaryStats.winPct.toFixed(0)}%</p>
+                <p className="text-lg font-bold">{summaryStats.winPct.toFixed(0)}%</p>
                 <p className="text-xs text-muted-foreground">Win%</p>
               </CardContent></Card>
               <Card><CardContent className="p-3 text-center">
-                <p className="text-lg font-light">{summaryStats.wins}-{summaryStats.losses}-{summaryStats.ties}</p>
+                <p className="text-lg font-bold">{summaryStats.wins}-{summaryStats.losses}-{summaryStats.ties}</p>
                 <p className="text-xs text-muted-foreground">W-L-T</p>
               </CardContent></Card>
             </div>
@@ -292,7 +296,7 @@ export function PlayerProfileClient({
                   {[...profile.courseStats].sort((a, b) => a.strokeAvg - b.strokeAvg).map((cs) => (
                     <div
                       key={cs.course}
-                      className="rounded-lg border p-3 text-center"
+                      className="rounded-2xl border-2 bg-card p-3 text-center"
                       style={{ borderColor: COURSE_COLORS[cs.course] + "40" }}
                     >
                       <p className="text-sm font-semibold" style={{ color: COURSE_COLORS[cs.course] }}>{cs.course}</p>

@@ -8,6 +8,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  CommissionerBadge,
+  SocialBadge,
+  medalClass,
+  winPctBarClass,
+  winPctTextClass,
+} from "@/components/shared/badges";
 import type { LeaderboardRow } from "@/types";
 
 interface LeaderboardTableProps {
@@ -17,14 +24,11 @@ interface LeaderboardTableProps {
 }
 
 function WinPctBar({ pct }: { pct: number }) {
-  const textColor = pct >= 60 ? "text-green-600" : pct >= 30 ? "text-orange-500" : "text-red-500";
-  const barColor = pct >= 60 ? "bg-green-600" : pct >= 30 ? "bg-orange-500" : "bg-red-500";
-
   return (
-    <div className="flex flex-col items-center gap-px">
-      <span className={`text-sm font-semibold ${textColor}`}>{pct.toFixed(0)}%</span>
-      <div className="h-1.5 w-12 rounded-full bg-muted">
-        <div className={`h-1.5 rounded-full ${barColor}`} style={{ width: `${pct}%` }} />
+    <div className="flex flex-col items-center gap-1">
+      <span className={`text-sm font-bold ${winPctTextClass(pct)}`}>{pct.toFixed(0)}%</span>
+      <div className="h-1.5 w-14 rounded-full bg-muted">
+        <div className={`h-1.5 rounded-full ${winPctBarClass(pct)}`} style={{ width: `${pct}%` }} />
       </div>
     </div>
   );
@@ -34,96 +38,97 @@ function RankBadge({ rank }: { rank: number | null }) {
   if (rank === null) {
     return <span className="text-xs text-muted-foreground">—</span>;
   }
-  if (rank === 1) {
+  const medal = medalClass(rank);
+  if (medal) {
     return (
-      <div className="mx-auto flex h-7 w-7 items-center justify-center rounded-full border border-yellow-400 bg-yellow-100 text-sm font-bold text-yellow-600">
-        1
+      <div className={`mx-auto flex h-[30px] w-[30px] items-center justify-center rounded-full text-sm font-bold ${medal}`}>
+        {rank}
       </div>
     );
   }
-  if (rank === 2) {
-    return (
-      <div className="mx-auto flex h-7 w-7 items-center justify-center rounded-full border border-slate-400 bg-slate-100 text-sm font-bold text-slate-500">
-        2
-      </div>
-    );
-  }
-  if (rank === 3) {
-    return (
-      <div className="mx-auto flex h-7 w-7 items-center justify-center rounded-full border border-amber-500 bg-amber-100 text-sm font-bold text-amber-700">
-        3
-      </div>
-    );
-  }
-  return <span className="text-sm text-muted-foreground">{rank}</span>;
+  return <span className="text-sm font-semibold text-muted-foreground">{rank}</span>;
 }
+
+const TH = "text-center text-xs font-semibold uppercase tracking-wider text-primary-foreground";
 
 export function LeaderboardTable({ data, playerHrefSuffix = "", commissionerSlug }: LeaderboardTableProps) {
   const lastRankedIndex = data.reduce((last, row, i) => (row.rank !== null ? i : last), -1);
 
   return (
-    <div className="overflow-x-auto rounded-lg border">
+    <div className="overflow-x-auto rounded-card bg-card shadow-card">
       <Table>
-        <TableHeader>
+        <TableHeader className="[&_tr]:border-0">
           <TableRow className="bg-primary hover:bg-primary">
-            <TableHead className="w-12 text-center text-xs font-semibold uppercase tracking-wide text-primary-foreground">#</TableHead>
-            <TableHead className="text-xs font-semibold uppercase tracking-wide text-primary-foreground">Player</TableHead>
-            <TableHead className="text-center text-xs font-semibold uppercase tracking-wide text-primary-foreground">GP</TableHead>
-            <TableHead className="text-center text-xs font-semibold uppercase tracking-wide text-primary-foreground">Stroke Avg</TableHead>
-            <TableHead className="text-center text-xs font-semibold uppercase tracking-wide text-primary-foreground">Hdcp</TableHead>
-            <TableHead className="text-center text-xs font-semibold uppercase tracking-wide text-primary-foreground">Best</TableHead>
-            <TableHead className="text-center text-xs font-semibold uppercase tracking-wide text-primary-foreground">Worst</TableHead>
-            <TableHead className="text-center text-xs font-semibold uppercase tracking-wide text-primary-foreground">W/L/T</TableHead>
-            <TableHead className="text-center text-xs font-semibold uppercase tracking-wide text-primary-foreground">Win %</TableHead>
+            <TableHead className={`h-12 w-14 ${TH}`}>#</TableHead>
+            <TableHead className={`${TH} text-left`}>Player</TableHead>
+            <TableHead className={TH}>GP</TableHead>
+            <TableHead className={TH}>Stroke Avg</TableHead>
+            <TableHead className={`bg-[#114d25] ${TH}`}>Hdcp</TableHead>
+            <TableHead className={TH}>Best</TableHead>
+            <TableHead className={TH}>Worst</TableHead>
+            <TableHead className={TH}>W/L/T</TableHead>
+            <TableHead className={TH}>Win %</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {data.map((row, index) => (
             <React.Fragment key={row.playerId}>
               <TableRow
-                className={`even:bg-muted/20 hover:bg-muted/40 transition-colors${row.rank === null ? " opacity-80" : ""}`}
+                className={`border-border/70 transition-colors hover:bg-muted/50${row.rank === null ? " opacity-80" : ""}`}
               >
-                <TableCell className="text-center">
+                <TableCell className="py-3 text-center">
                   <RankBadge rank={row.rank} />
                 </TableCell>
-                <TableCell>
-                  <div className="flex items-center gap-2 flex-wrap">
+                <TableCell className="py-3">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Link
                       href={`/players/${row.slug}${playerHrefSuffix}`}
-                      className="font-medium text-primary hover:underline"
+                      className="font-semibold text-primary hover:underline"
                     >
                       {row.name}
                     </Link>
-                    {row.isSocial && (
-                      <span className="rounded border border-gray-300 bg-gray-100 px-1.5 py-0.5 text-xs font-medium text-gray-600">
-                        Social
-                      </span>
-                    )}
-                    {commissionerSlug && row.slug === commissionerSlug && (
-                      <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 border-yellow-400 bg-transparent text-[10px] font-bold text-yellow-500">C</span>
-                    )}
+                    {row.isSocial && <SocialBadge />}
+                    {commissionerSlug && row.slug === commissionerSlug && <CommissionerBadge />}
                   </div>
                 </TableCell>
-                <TableCell className="text-center">{row.gp}</TableCell>
-                <TableCell className="text-center">
+                <TableCell className="py-3 text-center">{row.gp}</TableCell>
+                <TableCell className="py-3 text-center font-bold">
                   {row.gp > 0 ? row.strokeAvg.toFixed(2) : "—"}
                 </TableCell>
                 {/* Rank is by handicap, so it is the highlighted column. */}
-                <TableCell className="bg-primary/5 text-center font-semibold">
-                  {row.gp > 0 ? row.hdcpAvg.toFixed(1) : "—"}
+                <TableCell className="bg-[#f3f8f4] py-3 text-center">
+                  {row.gp > 0 ? (
+                    <span className="inline-block min-w-11 rounded-full bg-primary/15 px-2.5 py-1 font-bold text-primary">
+                      {row.hdcpAvg.toFixed(1)}
+                    </span>
+                  ) : (
+                    "—"
+                  )}
                 </TableCell>
-                <TableCell className="text-center font-medium text-green-600">
-                  {row.gp > 0 ? row.bestRound : "—"}
+                <TableCell className="py-3 text-center">
+                  {row.gp > 0 ? (
+                    <span className="inline-block rounded-lg bg-green-100 px-2 py-0.5 font-semibold text-green-800">
+                      {row.bestRound}
+                    </span>
+                  ) : (
+                    "—"
+                  )}
                 </TableCell>
-                <TableCell className="text-center font-medium text-red-500">
-                  {row.gp > 0 ? row.worstRound : "—"}
+                <TableCell className="py-3 text-center">
+                  {row.gp > 0 ? (
+                    <span className="inline-block rounded-lg bg-red-100 px-2 py-0.5 font-semibold text-red-700">
+                      {row.worstRound}
+                    </span>
+                  ) : (
+                    "—"
+                  )}
                 </TableCell>
-                <TableCell className="text-center">
+                <TableCell className="py-3 text-center">
                   {row.gp > 0 ? (
                     <span>
-                      <span className="font-medium text-green-600">{row.wins}</span>
+                      <span className="font-semibold text-green-700">{row.wins}</span>
                       <span className="text-muted-foreground">&nbsp;·&nbsp;</span>
-                      <span className="text-red-500">{row.losses}</span>
+                      <span className="font-semibold text-red-600">{row.losses}</span>
                       <span className="text-muted-foreground">&nbsp;·&nbsp;</span>
                       <span className="text-muted-foreground">{row.ties}</span>
                     </span>
@@ -131,16 +136,16 @@ export function LeaderboardTable({ data, playerHrefSuffix = "", commissionerSlug
                     <span className="text-muted-foreground">0&nbsp;·&nbsp;0&nbsp;·&nbsp;0</span>
                   )}
                 </TableCell>
-                <TableCell className="text-center">
+                <TableCell className="py-3 text-center">
                   {row.gp > 0 ? <WinPctBar pct={row.winPct} /> : "—"}
                 </TableCell>
               </TableRow>
               {index === lastRankedIndex && (
-                <TableRow key="unranked-divider" className="hover:bg-transparent">
-                  <TableCell colSpan={9} className="py-1.5 text-center">
+                <TableRow key="unranked-divider" className="border-border/70 bg-[#f7f9f8] hover:bg-[#f7f9f8]">
+                  <TableCell colSpan={9} className="py-2 text-center">
                     <div className="flex items-center gap-3">
                       <div className="h-px flex-1 bg-border" />
-                      <span className="text-xs text-muted-foreground tracking-widest uppercase">Unranked — 10 rounds required</span>
+                      <span className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">Unranked — 10 rounds required</span>
                       <div className="h-px flex-1 bg-border" />
                     </div>
                   </TableCell>

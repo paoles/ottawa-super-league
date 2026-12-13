@@ -15,7 +15,7 @@ export function PlayerTitles({ titles }: { titles: PlayerTitle[] }) {
   }
 
   return (
-    <section className="mb-6 rounded-xl border border-yellow-300 bg-yellow-50/60 p-4 shadow-sm">
+    <section className="mb-6 rounded-card border border-yellow-300 bg-yellow-50 p-4 shadow-card">
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-lg font-medium">
           <Trophy className="h-5 w-5 text-yellow-500" aria-hidden="true" />

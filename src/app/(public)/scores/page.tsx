@@ -44,7 +44,7 @@ export default async function ScoresPage() {
   return (
     <div className="mx-auto max-w-lg px-4 py-8">
       <h1
-        className="text-center text-4xl font-bold text-primary"
+        className="text-center text-4xl font-bold text-primary sm:text-[2.75rem]"
         style={{ fontFamily: "var(--font-dancing-script)", WebkitTextStroke: "0.8px currentColor" }}
       >
         Input Score
@@ -57,7 +57,7 @@ export default async function ScoresPage() {
       {isOpen ? (
         <ScoreForm players={playersWithAvg} season={activeSeason} />
       ) : (
-        <div className="rounded-xl border border-primary/20 bg-primary/5 px-6 py-10 text-center">
+        <div className="rounded-card bg-card shadow-card px-6 py-10 text-center">
           <p className="text-lg font-medium text-primary">
             The {activeSeason} season is complete.
           </p>

@@ -29,7 +29,7 @@ function ChampionCard({
   priority?: boolean;
 }) {
   return (
-    <div className="group overflow-hidden rounded-2xl bg-white shadow-md transition-shadow duration-300 hover:shadow-xl dark:bg-card">
+    <div className="group overflow-hidden rounded-card bg-white shadow-card transition-shadow duration-300 hover:shadow-card-hover dark:bg-card">
       <div className="relative aspect-square">
         {photoUrl ? (
           <Image
@@ -91,7 +91,7 @@ export default async function HistoryPage() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 pb-16">
       <h1
-        className="text-center text-4xl font-bold text-primary"
+        className="text-center text-4xl font-bold text-primary sm:text-[2.75rem]"
         style={{ fontFamily: "var(--font-dancing-script)", WebkitTextStroke: "0.8px currentColor" }}
       >
         Our History
@@ -114,7 +114,7 @@ export default async function HistoryPage() {
                   href={s.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex w-14 items-center justify-center gap-1 rounded-full border border-primary/25 bg-primary/5 px-2 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/15"
+                  className="inline-flex w-14 items-center justify-center gap-1 rounded-full bg-card px-2 py-1 text-xs font-semibold text-primary shadow-soft transition-colors hover:bg-primary/15"
                 >
                   {s.label}
                   <ExternalLink className="h-2.5 w-2.5" />

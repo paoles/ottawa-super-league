@@ -10,7 +10,7 @@ export default function ContactPage() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 pb-16">
       <h1
-        className="text-center text-4xl font-bold text-primary"
+        className="text-center text-4xl font-bold text-primary sm:text-[2.75rem]"
         style={{ fontFamily: "var(--font-dancing-script)", WebkitTextStroke: "0.8px currentColor" }}
       >
         Contact Us
@@ -24,7 +24,7 @@ export default function ContactPage() {
       {/* Join the League */}
       <section className="mx-auto mt-8 max-w-3xl">
         <div className="grid items-center gap-6 sm:grid-cols-2">
-          <div className="relative aspect-video overflow-hidden rounded-xl">
+          <div className="relative aspect-video overflow-hidden rounded-card shadow-card">
             <Image
               src="/contact/group.jpg"
               alt="Ottawa Super League group photo"
@@ -97,7 +97,7 @@ export default function ContactPage() {
           {COMMISSIONERS.map((c, i) => (
             <div
               key={c.name}
-              className="group overflow-hidden rounded-2xl bg-white shadow-md transition-shadow duration-300 hover:shadow-xl dark:bg-card"
+              className="group overflow-hidden rounded-card bg-white shadow-card transition-shadow duration-300 hover:shadow-card-hover dark:bg-card"
             >
               <div className="relative aspect-square">
                 <Image

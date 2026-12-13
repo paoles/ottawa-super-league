@@ -114,12 +114,12 @@ export function StepPlayers({
           return (
             <div
               key={player.id}
-              className="flex items-center justify-between rounded-lg border bg-muted/30 px-3 py-2"
+              className="flex items-center justify-between rounded-2xl bg-card px-3 py-2 shadow-soft"
             >
               <span className="font-medium text-sm">{player.name}</span>
               <div className="flex items-center gap-2">
                 {/* Tee toggle */}
-                <div className="flex rounded-md border overflow-hidden text-xs font-medium">
+                <div className="flex rounded-full border overflow-hidden text-xs font-medium">
                   <button
                     type="button"
                     onClick={() => onTeeChange(player.id, "White")}
@@ -194,7 +194,7 @@ export function StepPlayers({
           <button
             type="button"
             onClick={openCreateDialog}
-            className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-primary/40 bg-primary/5 px-3 py-2 text-sm font-medium text-primary transition-colors hover:bg-primary/10"
+            className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-full border border-dashed border-primary/40 bg-primary/5 px-3 py-2 text-sm font-medium text-primary transition-colors hover:bg-primary/10"
           >
             <Plus className="h-4 w-4" />
             Can&apos;t find your name? Add a new player

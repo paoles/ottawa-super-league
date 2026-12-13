@@ -30,12 +30,12 @@ export function YearDropdown({ allOption = false }: { allOption?: boolean } = {}
   }
 
   return (
-    <div className="relative inline-flex items-center">
+    <div className="relative inline-flex items-center rounded-full bg-card shadow-soft">
       <select
         value={current}
         onChange={handleChange}
         aria-label="Select season"
-        className="cursor-pointer appearance-none bg-transparent pr-5 text-base font-semibold text-primary focus:outline-none"
+        className="cursor-pointer appearance-none rounded-full bg-transparent py-1.5 pl-3.5 pr-8 text-sm font-semibold text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       >
         {allOption && <option value={ALL_SEASONS}>All</option>}
         {years.map((y) => (
@@ -44,7 +44,7 @@ export function YearDropdown({ allOption = false }: { allOption?: boolean } = {}
           </option>
         ))}
       </select>
-      <ChevronDown className="pointer-events-none absolute right-0 h-4 w-4 text-primary" />
+      <ChevronDown className="pointer-events-none absolute right-3 h-4 w-4 text-primary" />
     </div>
   );
 }

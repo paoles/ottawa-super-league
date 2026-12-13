@@ -129,7 +129,7 @@ function Plot({ rows, domain, visible, focus, labelled, labelLeague, isMobile, f
               .filter((p) => row[p.slug] !== undefined)
               .sort((a, b) => (row[a.slug] as number) - (row[b.slug] as number));
             return (
-              <div className="rounded-md border bg-popover px-3 py-2 text-xs shadow-md">
+              <div className="rounded-xl bg-popover px-3 py-2 text-xs shadow-card">
                 <p className="mb-1 font-medium">{formatDay(row.date as string, true)}</p>
                 <p className="flex justify-between gap-4 font-semibold" style={{ color: LEAGUE_COLOR }}>
                   <span>League avg</span>
@@ -315,7 +315,7 @@ export function ScoreTrendsChart({ data, players, title, playerHrefSuffix = "" }
       <div className="flex items-center gap-2">
         <Popover>
           <PopoverTrigger asChild>
-            <button className="flex min-h-9 items-center gap-2 rounded-full border px-3.5 text-[13px] font-medium hover:bg-muted">
+            <button className="flex min-h-9 items-center gap-2 rounded-full bg-card px-3.5 text-[13px] font-medium shadow-soft hover:bg-muted">
               <Filter className="h-4 w-4" aria-hidden="true" />
               Players
               <span className="rounded-full bg-foreground px-1.5 py-px text-[11px] font-bold text-background">
@@ -333,7 +333,7 @@ export function ScoreTrendsChart({ data, players, title, playerHrefSuffix = "" }
                 <button
                   key={s.label}
                   onClick={() => showOnly(s.keep)}
-                  className="min-h-8 flex-1 rounded-md border bg-muted/40 text-xs font-medium hover:bg-muted"
+                  className="min-h-8 flex-1 rounded-full bg-muted text-xs font-medium hover:bg-muted"
                 >
                   {s.label}
                 </button>

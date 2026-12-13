@@ -72,7 +72,7 @@ function formatDate(dateStr: string, withYear = false): string {
 
 function Panel({ title, className = "", children }: { title: string; className?: string; children: React.ReactNode }) {
   return (
-    <section className={`flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-5 shadow-sm ${className}`}>
+    <section className={`flex min-w-0 flex-col gap-3 rounded-card bg-card p-5 shadow-card ${className}`}>
       <h2 className="text-lg font-medium">{title}</h2>
       {children}
     </section>
@@ -96,8 +96,8 @@ function RoundHolder({ points, score, hrefSuffix }: { points: ScoreTrendPoint[];
 
 function Stat({ value, label, valueClass = "", children }: { value: string | number; label: string; valueClass?: string; children?: React.ReactNode }) {
   return (
-    <div className="flex flex-[1_1_110px] flex-col gap-0.5 bg-card px-2.5 py-3.5 text-center">
-      <p className={`text-2xl font-light ${valueClass}`}>{value}</p>
+    <div className="flex flex-[1_1_110px] flex-col gap-0.5 rounded-2xl bg-card px-2.5 py-3.5 text-center shadow-soft">
+      <p className={`text-2xl font-bold ${valueClass}`}>{value}</p>
       <p className="text-xs text-muted-foreground">{label}</p>
       {children}
     </div>
@@ -249,10 +249,10 @@ export function StatisticsClient({
             key={course}
             onClick={() => setSelectedCourse(course)}
             aria-pressed={selectedCourse === course}
-            className={`min-h-10 flex-1 rounded-full text-center text-sm font-medium transition-colors ${
+            className={`flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full text-center text-sm transition-colors ${
               selectedCourse === course
-                ? "text-white"
-                : "border border-border bg-background text-muted-foreground hover:bg-muted"
+                ? "font-semibold text-white shadow-soft"
+                : "bg-card font-medium text-foreground/80 shadow-soft hover:bg-muted"
             }`}
             style={
               selectedCourse === course
@@ -260,20 +260,23 @@ export function StatisticsClient({
                 : undefined
             }
           >
+            {course !== "All" && selectedCourse !== course && (
+              <span className="hidden h-2 w-2 shrink-0 rounded-full sm:inline-block" style={{ backgroundColor: COURSE_COLORS[course] }} aria-hidden="true" />
+            )}
             {course}
           </button>
         ))}
       </div>
 
       {trends.length === 0 && (
-        <div className="rounded-lg border bg-muted/30 px-6 py-10 text-center text-muted-foreground">
+        <div className="rounded-card bg-card px-6 py-10 text-center text-muted-foreground shadow-card">
           No rounds recorded yet.
         </div>
       )}
 
       {/* Season at a glance */}
       {summaryStats && (
-        <div className="flex flex-wrap gap-px overflow-hidden rounded-xl border bg-border shadow-sm">
+        <div className="flex flex-wrap gap-2.5">
           <Stat value={summaryStats.totalRounds} label="Rounds" />
           <Stat value={summaryStats.avgScore.toFixed(1)} label="Avg score" />
           <Stat value={summaryStats.bestRound} label="Best round" valueClass="text-green-700">
@@ -290,7 +293,7 @@ export function StatisticsClient({
       {/* Player profiles, just above the chart */}
       <Link
         href={playersHref}
-        className="group flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 transition-colors hover:bg-primary/10"
+        className="group flex items-center gap-3 rounded-card bg-card px-4 py-3 shadow-card transition-shadow hover:shadow-card-hover"
       >
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
           <Users className="h-5 w-5" aria-hidden="true" />

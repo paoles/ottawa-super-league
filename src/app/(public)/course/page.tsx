@@ -27,7 +27,7 @@ export default function CoursePage() {
     <div className="mx-auto max-w-5xl px-4 py-8">
       {/* Heading + Divider */}
       <h1
-        className="text-center text-4xl font-bold text-primary"
+        className="text-center text-4xl font-bold text-primary sm:text-[2.75rem]"
         style={{
           fontFamily: "var(--font-dancing-script)",
           WebkitTextStroke: "0.8px currentColor",
@@ -85,7 +85,7 @@ export default function CoursePage() {
           asChild
           size="lg"
           variant="outline"
-          className="w-full sm:w-auto border-primary text-primary hover:bg-primary hover:text-primary-foreground"
+          className="w-full sm:w-auto border-2 border-primary bg-white text-primary hover:bg-primary hover:text-primary-foreground"
         >
           <a
             href="https://www.tee-on.com/PubGolf/servlet/com.teeon.teesheet.servlets.golfersection.ComboLanding?CourseCode=TMCC&FromCourseWebsite=true"
@@ -112,7 +112,7 @@ export default function CoursePage() {
             return (
               <div
                 key={course}
-                className="rounded-xl border-2 p-4 text-center"
+                className="rounded-card border-2 bg-card p-4 text-center shadow-soft"
                 style={{ borderColor: color }}
               >
                 <h3
@@ -152,7 +152,7 @@ export default function CoursePage() {
         >
           Course Layout
         </h2>
-        <div className="mx-auto max-w-2xl overflow-hidden rounded-xl border">
+        <div className="mx-auto max-w-2xl overflow-hidden rounded-card bg-white shadow-card">
           <Image
             src="/course/Map%20v4.png"
             alt="The Meadows course layout map"
@@ -172,7 +172,7 @@ export default function CoursePage() {
         >
           Course Location
         </h2>
-        <div className="overflow-hidden rounded-xl border">
+        <div className="overflow-hidden rounded-card shadow-card">
           <iframe
             src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2806.6!2d-75.5654473!3d45.3315279!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x4cce0bcafc869d75%3A0x65d2dafaca658722!2sThe%20Meadows%20Golf%20%26%20Country%20Club!5e1!3m2!1sen!2sca"
             width="100%"

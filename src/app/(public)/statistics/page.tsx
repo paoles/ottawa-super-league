@@ -39,7 +39,7 @@ export default async function StatisticsPage({
     <div className="mx-auto max-w-5xl px-4 py-8">
       <div className="relative">
         <h1
-          className="mb-0 text-center text-4xl font-bold text-primary"
+          className="mb-0 text-center text-4xl font-bold text-primary sm:text-[2.75rem]"
           style={{ fontFamily: "var(--font-dancing-script)", WebkitTextStroke: "0.8px currentColor" }}
         >
           Statistics
@@ -68,14 +68,14 @@ export default async function StatisticsPage({
       <div className="mt-8 flex flex-wrap justify-center gap-3">
         <Link
           href={playersHref}
-          className="flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+          className="flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-primary transition-colors hover:bg-primary/90"
         >
           <Users className="h-4 w-4" />
           Player Profiles &rarr;
         </Link>
         <Link
           href="/history"
-          className="flex items-center gap-2 rounded-full border border-primary/30 bg-primary/5 px-5 py-2.5 text-sm text-primary transition-colors hover:bg-primary/10"
+          className="flex items-center gap-2 rounded-full bg-card px-5 py-2.5 text-sm font-semibold text-primary shadow-soft transition-colors hover:bg-primary/5"
         >
           <BookOpen className="h-4 w-4" />
           Our History

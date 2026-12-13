@@ -33,10 +33,10 @@ export function StepCourse({ value, onChange }: StepCourseProps) {
             key={course}
             type="button"
             onClick={() => onChange(course)}
-            className={`rounded-xl border-2 p-7 text-center transition-all ${
+            className={`rounded-card border-2 p-7 text-center shadow-soft transition-all ${
               value === course
                 ? COURSE_SELECTED[course]
-                : `${COURSE_COLORS[course]} hover:shadow-md`
+                : `${COURSE_COLORS[course]} hover:shadow-card`
             }`}
           >
             <p className="text-2xl font-semibold tracking-wide">{course}</p>

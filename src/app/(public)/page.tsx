@@ -47,7 +47,7 @@ export default async function HomePage() {
             asChild
             size="lg"
             variant="outline"
-            className="w-full sm:w-auto border-primary text-primary hover:bg-primary hover:text-primary-foreground"
+            className="w-full sm:w-auto border-2 border-primary bg-white text-primary hover:bg-primary hover:text-primary-foreground"
           >
             <a
               href="https://www.tee-on.com/PubGolf/servlet/com.teeon.teesheet.servlets.golfersection.ComboLanding?CourseCode=TMCC&FromCourseWebsite=true"
@@ -65,7 +65,7 @@ export default async function HomePage() {
         <div className="mx-auto grid max-w-sm grid-cols-3 gap-3">
           {QUICK_LINKS.map(({ href, icon: Icon, label, desc }) => (
             <Link key={href} href={href} className="group">
-              <div className="flex flex-col items-center rounded-xl border border-white/20 bg-white/10 px-2 py-4 text-center text-white transition-colors group-hover:bg-white/20">
+              <div className="flex flex-col items-center rounded-2xl border border-white/15 bg-white/10 px-2 py-4 text-center text-white transition-colors group-hover:bg-white/20">
                 <Icon className="mb-2 h-6 w-6" />
                 <div className="text-sm font-semibold">{label}</div>
                 <div className="mt-0.5 hidden text-[11px] leading-tight text-white/70 sm:block">{desc}</div>
@@ -76,7 +76,7 @@ export default async function HomePage() {
       </section>
 
       {/* Sponsors */}
-      <section className="border-t bg-white px-4 py-8 text-center">
+      <section className="px-4 py-8 text-center">
         <div className="mb-6">
           <h2
             className="mb-2 text-3xl sm:text-4xl text-primary"
@@ -94,7 +94,7 @@ export default async function HomePage() {
           {SPONSORS.map((s) => (
             <div
               key={s.name}
-              className="flex h-28 items-center justify-center rounded-lg border bg-white p-3 sm:h-32 sm:p-4"
+              className="flex h-28 items-center justify-center rounded-2xl bg-white p-3 shadow-card sm:h-32 sm:p-4"
             >
               <img
                 src={s.logo}

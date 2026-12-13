@@ -57,7 +57,7 @@ export function CourseBreakdownChart({ data }: CourseBreakdownChartProps) {
         {data.map((d) => (
           <div
             key={d.course}
-            className="rounded-lg border p-3 text-center"
+            className="rounded-2xl border-2 bg-card p-3 text-center"
             style={{ borderColor: COURSE_COLORS[d.course] + "40" }}
           >
             <p

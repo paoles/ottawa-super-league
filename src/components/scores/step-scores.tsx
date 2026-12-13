@@ -79,10 +79,10 @@ export function StepScores({
                       key={s}
                       type="button"
                       onClick={() => updateScore(player.id, String(s))}
-                      className={`flex-1 rounded-lg border py-2 text-sm font-medium transition-colors hover:border-primary hover:bg-primary/5 ${
+                      className={`flex-1 rounded-full border py-2 text-sm font-medium transition-colors hover:border-primary hover:bg-primary/5 ${
                         s === avg
                           ? "border-primary/40 bg-primary/5 text-primary"
-                          : "border-border text-muted-foreground"
+                          : "border-border bg-card text-muted-foreground"
                       }`}
                     >
                       {s}
@@ -97,7 +97,7 @@ export function StepScores({
                   <button
                     type="button"
                     onClick={() => adjustScore(player.id, -1)}
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/40 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground active:scale-95"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground active:scale-95"
                   >
                     <Minus className="h-4 w-4" />
                   </button>
@@ -117,7 +117,7 @@ export function StepScores({
                   <button
                     type="button"
                     onClick={() => adjustScore(player.id, 1)}
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/40 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground active:scale-95"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground active:scale-95"
                   >
                     <Plus className="h-4 w-4" />
                   </button>

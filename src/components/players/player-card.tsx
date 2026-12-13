@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Trophy } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { CommissionerBadge } from "@/components/shared/badges";
 
 interface PlayerCardPlayer {
   id: number;
@@ -38,15 +39,15 @@ export function PlayerCard({ player, hrefSuffix = "", commissionerSlug, titles =
 
   return (
     <Link href={`/players/${slug}${hrefSuffix}`}>
-      <Card className="relative py-0 shadow-md transition-shadow hover:shadow-lg h-full">
+      <Card className="relative h-full py-0 transition-shadow hover:shadow-card-hover">
         {isSocial && !isCommissioner && (
-          <span className="absolute top-2 right-2 z-10 rounded border border-gray-300 bg-gray-100 px-1 py-px text-[11px] font-medium text-gray-600">
+          <span className="absolute top-2.5 right-2.5 z-10 rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-gray-600">
             Social
           </span>
         )}
         {titles > 0 && (
           <span
-            className="absolute top-2 left-2 z-10 flex items-center gap-0.5 rounded-full border border-yellow-400 bg-yellow-50 px-1.5 py-px text-[11px] font-bold text-yellow-600"
+            className="absolute top-2.5 left-2.5 z-10 flex items-center gap-0.5 rounded-full border-2 border-yellow-400 bg-transparent px-2 py-px text-[11px] font-bold text-yellow-700"
             title={`${titles} ${titles === 1 ? "title" : "titles"}`}
           >
             <Trophy className="h-3 w-3" aria-hidden="true" />
@@ -54,11 +55,11 @@ export function PlayerCard({ player, hrefSuffix = "", commissionerSlug, titles =
           </span>
         )}
         {isCommissioner && (
-          <span className="absolute top-2 right-2 z-10 flex h-5 w-5 items-center justify-center rounded-full border-2 border-yellow-400 bg-transparent text-[10px] font-bold text-yellow-500">C</span>
+          <span className="absolute top-2.5 right-2.5 z-10 flex"><CommissionerBadge size="md" /></span>
         )}
-        <CardContent className="flex flex-col items-center px-3 pt-6 pb-4 h-full">
+        <CardContent className="flex h-full flex-col items-center px-3 pt-7 pb-4">
           {/* Avatar */}
-          <div className="relative mb-3 h-20 w-20 shrink-0 overflow-hidden rounded-full ring-2 ring-primary/20">
+          <div className="relative mb-4 h-20 w-20 shrink-0 overflow-hidden rounded-full ring-[3px] ring-primary ring-offset-[3px]">
             {photoUrl ? (
               <Image
                 src={photoUrl}
@@ -68,38 +69,38 @@ export function PlayerCard({ player, hrefSuffix = "", commissionerSlug, titles =
                 sizes="80px"
               />
             ) : (
-              <div className="flex h-full w-full items-center justify-center bg-primary/10 text-xl font-bold text-primary">
+              <div className="flex h-full w-full items-center justify-center bg-muted text-xl font-bold text-primary">
                 {getInitials(name)}
               </div>
             )}
           </div>
 
           {/* Name */}
-          <p className="text-center text-base font-semibold leading-tight">{name}</p>
+          <p className="text-center text-base font-bold leading-tight">{name}</p>
 
           {/* Stats */}
           <div className="mt-auto pt-3 w-full">
             {gp > 0 ? (
-              <div className="flex justify-around border-t pt-3 text-center">
+              <div className="flex justify-around rounded-xl bg-muted/70 py-2.5 text-center">
                 <div>
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">GP</p>
-                  <p className="text-sm font-semibold">{gp}</p>
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">GP</p>
+                  <p className="text-[15px] font-bold">{gp}</p>
                 </div>
                 <div>
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Avg</p>
-                  <p className="text-sm font-semibold">{strokeAvg.toFixed(1)}</p>
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Avg</p>
+                  <p className="text-[15px] font-bold">{strokeAvg.toFixed(1)}</p>
                 </div>
                 <div>
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Hdcp</p>
-                  <p className="text-sm font-semibold">{hdcpAvg.toFixed(1)}</p>
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Hdcp</p>
+                  <p className="text-[15px] font-bold">{hdcpAvg.toFixed(1)}</p>
                 </div>
                 <div>
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Rank</p>
-                  <p className="text-sm font-semibold">{rank ?? "—"}</p>
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Rank</p>
+                  <p className="text-[15px] font-bold">{rank ?? "—"}</p>
                 </div>
               </div>
             ) : (
-              <div className="border-t pt-3 text-center text-xs text-muted-foreground">
+              <div className="rounded-xl bg-muted/70 py-2.5 text-center text-xs text-muted-foreground">
                 No rounds played
               </div>
             )}

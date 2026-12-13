@@ -49,6 +49,12 @@
   --color-osl-green: var(--osl-green);
   --color-osl-orange: var(--osl-orange);
   --color-osl-lime: var(--osl-lime);
+  /* Fairway look: borderless white cards lifted off a pale green-grey page */
+  --radius-card: 1.25rem;
+  --shadow-card: 0 2px 4px rgb(16 40 24 / 0.04), 0 12px 32px rgb(16 40 24 / 0.08);
+  --shadow-card-hover: 0 4px 8px rgb(16 40 24 / 0.06), 0 16px 40px rgb(16 40 24 / 0.12);
+  --shadow-soft: 0 1px 3px rgb(16 40 24 / 0.1);
+  --shadow-primary: 0 4px 12px rgb(24 103 50 / 0.25);
 }
 
 :root {
@@ -59,7 +65,8 @@
   --osl-orange: #f05a1e;
   --osl-lime: #5ab035;
 
-  --background: oklch(1 0 0);
+  /* Pale green-grey page; cards and popovers stay white */
+  --background: #f4f6f5;
   --foreground: oklch(0.15 0 0);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.15 0 0);
@@ -74,16 +81,16 @@
   --secondary: oklch(0.96 0.01 148);
   --secondary-foreground: oklch(0.32 0.09 148);
 
-  --muted: oklch(0.965 0 0);
-  --muted-foreground: oklch(0.45 0 0);
+  --muted: #eef2ef;
+  --muted-foreground: #5b625d;
 
   /* Accent: #F05A1E orange-red */
   --accent: oklch(0.65 0.22 42);
   --accent-foreground: oklch(1 0 0);
 
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
+  --border: #e1e7e3;
+  --input: #dbe2dd;
   --ring: oklch(0.38 0.13 148);
 
   /* Chart colors: logo palette + complementary */

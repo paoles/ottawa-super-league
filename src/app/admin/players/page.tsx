@@ -44,7 +44,7 @@ export default async function AdminPlayersPage() {
         scores.
       </p>
 
-      <div className="rounded-md border bg-white">
+      <div className="overflow-hidden rounded-card bg-white shadow-card">
         <Table>
           <TableHeader>
             <TableRow>

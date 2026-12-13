@@ -16,18 +16,18 @@ const MAX_NAMES = 2;
 /** Season records as one row of cells on desktop (3 per row on tablets, 2 on phones). */
 export function SeasonRecords({ records, title, minRounds, playerHrefSuffix, playersHref }: SeasonRecordsProps) {
   return (
-    <section className="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-sm">
+    <section className="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-lg font-medium">{title}</h2>
         <Link href={playersHref} className="shrink-0 text-sm font-medium text-primary hover:underline">
           All players &rarr;
         </Link>
       </div>
-      <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-3 lg:grid-cols-6">
+      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
         {records.map((r) => (
-          <li key={r.key} className="flex flex-col gap-0.5 bg-card px-3 py-2.5">
+          <li key={r.key} className="flex flex-col gap-0.5 rounded-2xl bg-muted/60 px-3 py-2.5">
             <span className="text-xs text-muted-foreground">{r.label}</span>
-            <span className="text-xl font-light tabular-nums" title={r.value === null ? undefined : r.unit}>
+            <span className="text-xl font-bold tabular-nums" title={r.value === null ? undefined : r.unit}>
               {r.value ?? "—"}
             </span>
             {r.value === null ? (
