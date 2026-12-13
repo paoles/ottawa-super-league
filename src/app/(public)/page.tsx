@@ -48,7 +48,7 @@ export default async function HomePage() {
           sizes="100vw"
           className="object-cover object-center lg:object-[center_62%] 2xl:object-[center_70%]"
         />
-        <div className="absolute inset-0 bg-white/60" />
+        <div className="absolute inset-0 bg-white/70" />
         <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-b from-transparent to-background sm:h-28" />
         <div className="relative mx-auto max-w-[265px] sm:max-w-[327px]">
           <Image
