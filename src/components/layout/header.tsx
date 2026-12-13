@@ -146,7 +146,7 @@ function HeaderInner() {
                     onClick={() => setOpen(false)}
                     className={`mx-4 rounded-full px-4 py-3 text-base font-medium transition-colors ${
                       pathname === link.href
-                        ? "bg-primary text-primary-foreground shadow-primary"
+                        ? "bg-primary/15 font-semibold text-primary"
                         : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
                     }`}
                   >
@@ -159,7 +159,7 @@ function HeaderInner() {
                   onClick={() => setAboutOpen((v) => !v)}
                   className={`mx-4 flex items-center justify-between rounded-full px-4 py-3 text-base font-medium transition-colors ${
                     isAboutActive
-                      ? "bg-primary text-primary-foreground shadow-primary"
+                      ? "bg-primary/15 font-semibold text-primary"
                       : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
                   }`}
                 >
@@ -176,7 +176,7 @@ function HeaderInner() {
                       onClick={() => { setOpen(false); setAboutOpen(false); }}
                       className={`mx-4 rounded-full py-2.5 pl-8 pr-4 text-sm font-medium transition-colors ${
                         pathname === link.href
-                          ? "bg-primary text-primary-foreground shadow-primary"
+                          ? "bg-primary/15 font-semibold text-primary"
                           : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
                       }`}
                     >

@@ -67,7 +67,7 @@ export default async function HomePage() {
           {status}
         </div>
         <div className="relative mx-auto mt-4 flex max-w-xs flex-col gap-2.5 sm:max-w-none sm:flex-row sm:justify-center">
-          <Button asChild size="lg" className="w-full bg-[color-mix(in_srgb,var(--primary)_80%,var(--background))] shadow-soft hover:bg-primary sm:w-auto sm:min-w-44">
+          <Button asChild size="lg" className="w-full sm:w-auto sm:min-w-44">
             <Link href="/scores">Input Score</Link>
           </Button>
           <Button
