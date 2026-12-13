@@ -35,7 +35,7 @@ npx vercel env pull .env.vercel.production --environment=production  # Pull prod
 - iOS app title when saved to home screen: "Super League" — set via `appleWebApp.title` in `layout.tsx` metadata
 - Android home screen: `src/app/manifest.ts` — name/short_name = "Super League", icons = `icon-192.png` (192x192) + `logo-app.png` (500x500), theme_color = `#186732`, display = standalone
 - Icon files in `/public/`: `logo-app.png` (500x500 source), `apple-touch-icon.png` (180x180), `icon-192.png` (192x192), `favicon-32x32.png` (32x32), `favicon-16x16.png` (16x16) — all generated from `logo-app.png` via sharp
-- `logo-icon.png` lives in `/public/` — nav header display logo (`header.tsx`), NOT used for favicon/PWA
+- `logo-icon-trimmed.png` (`logo-icon.png` with its transparent margin cut off, 382x194) is the nav header logo (`header.tsx`, `h-3.5` mobile / `h-9` desktop); the "Ottawa Super League" wordmark beside it shows only from `sm` to `md` (hidden on desktop). Neither is used for favicon/PWA
 - No `src/app/icon.png` or `favicon.ico` — metadata `icons.icon` is the sole favicon source
 
 ## Architecture
