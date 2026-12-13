@@ -40,6 +40,25 @@ function formatDay(v: string, long = false) {
     : `${d.getMonth() + 1}/${d.getDate()}`;
 }
 
+/** Least-squares line through (x, y) points; null with fewer than two distinct x values. */
+function fitLine(points: [number, number][]) {
+  const n = points.length;
+  if (n < 2) return null;
+  const mx = points.reduce((a, [x]) => a + x, 0) / n;
+  const my = points.reduce((a, [, y]) => a + y, 0) / n;
+  let sxy = 0;
+  let sxx = 0;
+  for (const [x, y] of points) {
+    sxy += (x - mx) * (y - my);
+    sxx += (x - mx) ** 2;
+  }
+  if (sxx === 0) return null;
+  const slope = sxy / sxx;
+  return (x: number) => my + slope * (x - mx);
+}
+
+const trendKey = (slug: string) => `${slug}__trend`;
+
 /** One row per round day: each player's average that day, the league average and its trend. */
 function buildRows(data: ScoreTrendPoint[]) {
   const dates = [...new Set(data.map((d) => d.date))].sort();
@@ -61,22 +80,8 @@ function buildRows(data: ScoreTrendPoint[]) {
   });
 
   // Least-squares trend through the league average.
-  const n = rows.length;
-  if (n >= 2) {
-    const ys = rows.map((r) => r[LEAGUE_KEY] as number);
-    const mx = (n - 1) / 2;
-    const my = ys.reduce((a, b) => a + b, 0) / n;
-    let sxy = 0;
-    let sxx = 0;
-    ys.forEach((y, i) => {
-      sxy += (i - mx) * (y - my);
-      sxx += (i - mx) ** 2;
-    });
-    const slope = sxy / sxx;
-    rows.forEach((r, i) => {
-      r[TREND_KEY] = Math.round((my + slope * (i - mx)) * 10) / 10;
-    });
-  }
+  const fit = fitLine(rows.map((r, i) => [i, r[LEAGUE_KEY] as number]));
+  if (fit) rows.forEach((r, i) => (r[TREND_KEY] = Math.round(fit(i) * 10) / 10));
 
   const scores = data.map((d) => d.score);
   const lo = Math.min(PAR, ...scores);
@@ -104,13 +109,24 @@ function Plot({ rows, domain, visible, focus, labelled, labelLeague, isMobile, f
   // Faded players first, focused ones on top of them. The league average is on top of all until a player is focused.
   const drawOrder = [...visible.filter((p) => !isFocused(p.slug)), ...visible.filter((p) => isFocused(p.slug))];
   const fadedOpacity = focus.size > 0 ? 0.12 : isMobile ? 0.4 : 0.3;
+  const leagueFocused = focus.has(LEAGUE_KEY);
+  const trendPlayers = visible.filter((p) => isFocused(p.slug));
+  const chartRows = trendPlayers.length === 0 ? rows : rows.map((r) => ({ ...r }));
+  for (const p of trendPlayers) {
+    const played = rows.flatMap((r, i): [number, number][] => (r[p.slug] === undefined ? [] : [[i, r[p.slug] as number]]));
+    const fit = fitLine(played);
+    if (!fit) continue;
+    for (let i = played[0][0]; i <= played[played.length - 1][0]; i++) {
+      chartRows[i][trendKey(p.slug)] = Math.round(fit(i) * 10) / 10;
+    }
+  }
   const ticksWanted = fullScreen ? (isMobile ? 7 : 24) : isMobile ? 5 : 10;
   const tickInterval = Math.max(0, Math.ceil(rows.length / ticksWanted) - 1);
   const fontSize = isMobile ? 11 : 13;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const showValue = (v: any) => (v === null || v === undefined ? "" : v);
-  // Once a player is highlighted the league average steps back: faded, thinner and drawn under the players.
-  const leagueBehind = focus.size > 0;
+  // Once only players are highlighted the league average steps back: faded, thinner and drawn under them.
+  const leagueBehind = focus.size > 0 && !leagueFocused;
   const leagueOpacity = leagueBehind ? 0.35 : 1;
   const leagueLine = (
     <Line
@@ -134,7 +150,7 @@ function Plot({ rows, domain, visible, focus, labelled, labelLeague, isMobile, f
 
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <LineChart data={rows} margin={{ left: -8, right: 12, bottom: -8, top: fullScreen ? 20 : 6 }}>
+      <LineChart data={chartRows} margin={{ left: -8, right: 12, bottom: -8, top: fullScreen ? 20 : 6 }}>
         <XAxis dataKey="date" tick={{ fontSize }} interval={tickInterval} tickFormatter={(v) => formatDay(v)} />
         <YAxis
           domain={domain}
@@ -208,6 +224,23 @@ function Plot({ rows, domain, visible, focus, labelled, labelLeague, isMobile, f
             </Line>
           );
         })}
+        {/* Dashed trend for each highlighted player, in their colour. */}
+        {trendPlayers.map((p) => (
+          <Line
+            key={`trend-${p.slug}`}
+            type="linear"
+            dataKey={trendKey(p.slug)}
+            stroke={p.color}
+            strokeOpacity={0.7}
+            strokeWidth={1.75}
+            strokeDasharray="6 3"
+            dot={false}
+            activeDot={false}
+            isAnimationActive={false}
+            legendType="none"
+            tooltipType="none"
+          />
+        ))}
         {/* Wide invisible copies of each player line, so a line is easy to tap or click. */}
         {visible.map((p) => (
           <Line
@@ -297,7 +330,7 @@ export function ScoreTrendsChart({ data, players, title, playerHrefSuffix = "" }
 
   function showOnly(keep: (p: ChartPlayer) => boolean) {
     setHidden(new Set(present.filter((p) => !keep(p)).map((p) => p.slug)));
-    setSelected((prev) => new Set([...prev].filter((s) => present.some((p) => p.slug === s && keep(p)))));
+    setSelected((prev) => new Set([...prev].filter((s) => s === LEAGUE_KEY || present.some((p) => p.slug === s && keep(p)))));
   }
 
   function toggleHidden(slug: string) {
@@ -317,10 +350,6 @@ export function ScoreTrendsChart({ data, players, title, playerHrefSuffix = "" }
   const renderToolbar = (inDialog: boolean) => (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium">
-        <span className="flex items-center gap-1.5">
-          <span className="h-1 w-5 rounded-full" style={{ backgroundColor: LEAGUE_COLOR }} />
-          League avg
-        </span>
         <span className="flex items-center gap-1.5 text-muted-foreground">
           <span className="w-5 border-t-2 border-dashed" style={{ borderColor: `${LEAGUE_COLOR}80` }} />
           Trend
@@ -393,38 +422,41 @@ export function ScoreTrendsChart({ data, players, title, playerHrefSuffix = "" }
     </div>
   );
 
+  const keyChip = (key: string, label: string, color: string, title: string, bold = false) => {
+    const on = selected.has(key);
+    return (
+      <button
+        key={key}
+        aria-pressed={on}
+        onClick={() => toggleSelected(key)}
+        onMouseEnter={() => hoverIfPointer(key)}
+        onMouseLeave={() => hoverIfPointer(null)}
+        onFocus={() => hoverIfPointer(key)}
+        onBlur={() => hoverIfPointer(null)}
+        className={`flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors ${
+          on ? "font-semibold text-foreground" : `border-transparent hover:bg-muted ${bold ? "font-medium text-foreground" : "text-muted-foreground"}`
+        }`}
+        style={on ? { borderColor: color, backgroundColor: `${color}14` } : undefined}
+        title={title}
+      >
+        <span className={`${bold ? "h-1 w-5" : "h-1 w-3.5"} rounded-full`} style={{ backgroundColor: color }} />
+        {label}
+      </button>
+    );
+  };
+
   const playerKey = (
     <div className="flex flex-wrap gap-1.5">
-      {visible.map((p) => {
-        const on = selected.has(p.slug);
-        return (
-          <button
-            key={p.slug}
-            aria-pressed={on}
-            onClick={() => toggleSelected(p.slug)}
-            onMouseEnter={() => hoverIfPointer(p.slug)}
-            onMouseLeave={() => hoverIfPointer(null)}
-            onFocus={() => hoverIfPointer(p.slug)}
-            onBlur={() => hoverIfPointer(null)}
-            className={`flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors ${
-              on ? "font-semibold text-foreground" : "border-transparent text-muted-foreground hover:bg-muted"
-            }`}
-            style={on ? { borderColor: p.color, backgroundColor: `${p.color}14` } : undefined}
-            title={p.name}
-          >
-            <span className="h-1 w-3.5 rounded-full" style={{ backgroundColor: p.color }} />
-            {legendName.get(p.slug) ?? p.name}
-          </button>
-        );
-      })}
+      {keyChip(LEAGUE_KEY, "League avg", LEAGUE_COLOR, "League average", true)}
+      {visible.map((p) => keyChip(p.slug, legendName.get(p.slug) ?? p.name, p.color, p.name))}
       {visible.length === 0 && <p className="text-xs text-muted-foreground">No players shown. Use Players to pick some.</p>}
     </div>
   );
 
   const renderSelectionBar = (inDialog: boolean) =>
-    selectedPlayers.length > 0 ? (
+    selected.size > 0 ? (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t pt-2.5 text-xs">
-        <span className="text-muted-foreground">View profile:</span>
+        {selectedPlayers.length > 0 && <span className="text-muted-foreground">View profile:</span>}
         {selectedPlayers.map((p) => (
           <Link key={p.slug} href={`/players/${p.slug}${playerHrefSuffix}`} className="font-medium text-primary hover:underline">
             {p.name} &rarr;
@@ -482,7 +514,7 @@ export function ScoreTrendsChart({ data, players, title, playerHrefSuffix = "" }
                 <Plot
                   {...plotProps}
                   labelled={focus}
-                  labelLeague={focus.size === 0}
+                  labelLeague={focus.size === 0 || focus.has(LEAGUE_KEY)}
                   fullScreen
                 />
               </div>
