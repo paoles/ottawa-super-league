@@ -28,3 +28,6 @@ export const COURSE_RATINGS: Record<
     Blue: { cr: 34.8, slope: 125 },
   },
 };
+
+/** `?year=all`: every season at once. Only pages that pass `allOption` to `YearDropdown` understand it. */
+export const ALL_SEASONS = "all";

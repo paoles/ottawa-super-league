@@ -2,9 +2,10 @@ import Link from "next/link";
 import { BookOpen } from "lucide-react";
 import { PlayerCard } from "@/components/players/player-card";
 import { YearDropdown } from "@/components/seasons/year-dropdown";
-import { getPlayersWithStats } from "@/lib/stats";
-import { getCommissionerSlug, resolveSeasonParam } from "@/lib/season-state";
+import { getPlayersWithStats, getPlayersAllSeasons } from "@/lib/stats";
+import { getCommissionerSlug, getSeasonState, resolveSeasonParam } from "@/lib/season-state";
 import { getTitleCounts } from "@/lib/champions";
+import { ALL_SEASONS, MIN_GAMES_FOR_RANK } from "@/lib/constants";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -17,16 +18,25 @@ export default async function PlayersPage({
   searchParams: Promise<{ year?: string }>;
 }) {
   const { year } = await searchParams;
-  const { season, isActive } = await resolveSeasonParam(year);
+  // `?year=all` shows career stats over every season; the commissioner badge then follows the current season.
+  const showAll = year === ALL_SEASONS;
+  const { season, isActive } = await resolveSeasonParam(showAll ? undefined : year);
+  const { activeSeason, years } = await getSeasonState();
 
   const [allPlayers, commissionerSlug, titleCounts] = await Promise.all([
-    getPlayersWithStats(season),
+    showAll ? getPlayersAllSeasons() : getPlayersWithStats(season),
     getCommissionerSlug(season),
     getTitleCounts(),
   ]);
 
   const sorted = [...allPlayers].sort((a, b) => a.name.localeCompare(b.name));
   const hrefSuffix = isActive ? "" : `?year=${season}`;
+  // In the all-seasons view a card opens the last season that player played.
+  const cardHrefSuffix = (player: (typeof allPlayers)[number]) => {
+    if (!showAll) return hrefSuffix;
+    const last = "lastSeason" in player ? player.lastSeason : null;
+    return last === null || last === activeSeason ? "" : `?year=${last}`;
+  };
 
   const historyLink = (
     <div className="flex flex-wrap items-center justify-center gap-3">
@@ -50,7 +60,7 @@ export default async function PlayersPage({
           The Players
         </h1>
         <div className="absolute inset-y-0 right-0 flex items-center translate-y-1">
-          <YearDropdown />
+          <YearDropdown allOption />
         </div>
       </div>
       <div className="mx-auto mt-3 mb-6 flex items-center gap-3">
@@ -58,6 +68,12 @@ export default async function PlayersPage({
         <div className="h-1 w-12 rounded-full bg-primary" />
         <div className="h-px flex-1 bg-gradient-to-l from-transparent to-primary/60" />
       </div>
+      {showAll && (
+        <p className="-mt-2 mb-5 text-center text-sm text-muted-foreground">
+          Every player since {Math.min(...years)}, with career stats across all seasons. Rank needs{" "}
+          {MIN_GAMES_FOR_RANK}+ rounds.
+        </p>
+      )}
       {sorted.length === 0 ? (
         <div className="flex flex-col items-center gap-6">
           <div className="w-full rounded-xl border border-primary/20 bg-primary/5 px-6 py-10 text-center">
@@ -79,7 +95,7 @@ export default async function PlayersPage({
                 player={player}
                 commissionerSlug={commissionerSlug}
                 titles={titleCounts[player.slug] ?? 0}
-                hrefSuffix={hrefSuffix}
+                hrefSuffix={cardHrefSuffix(player)}
               />
             ))}
           </div>

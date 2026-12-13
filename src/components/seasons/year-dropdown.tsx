@@ -3,8 +3,10 @@
 import { ChevronDown } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useSeasons } from "@/components/seasons/season-provider";
+import { ALL_SEASONS } from "@/lib/constants";
 
-export function YearDropdown() {
+/** `allOption` adds "All" (`?year=all`); only pages that handle it should pass it. */
+export function YearDropdown({ allOption = false }: { allOption?: boolean } = {}) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -12,9 +14,13 @@ export function YearDropdown() {
 
   const raw = searchParams.get("year");
   const parsed = raw ? parseInt(raw, 10) : NaN;
-  const current = years.includes(parsed) ? parsed : activeSeason;
+  const current = allOption && raw === ALL_SEASONS ? ALL_SEASONS : years.includes(parsed) ? parsed : activeSeason;
 
   function handleChange(e: React.ChangeEvent<HTMLSelectElement>) {
+    if (e.target.value === ALL_SEASONS) {
+      router.push(`${pathname}?year=${ALL_SEASONS}`);
+      return;
+    }
     const year = parseInt(e.target.value, 10);
     if (year === activeSeason) {
       router.push(pathname);
@@ -31,6 +37,7 @@ export function YearDropdown() {
         aria-label="Select season"
         className="cursor-pointer appearance-none bg-transparent pr-5 text-base font-semibold text-primary focus:outline-none"
       >
+        {allOption && <option value={ALL_SEASONS}>All</option>}
         {years.map((y) => (
           <option key={y} value={y}>
             {`${y}`}

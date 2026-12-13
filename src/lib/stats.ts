@@ -1,6 +1,6 @@
 import { db } from "./db";
 import { players, scores } from "./db/schema";
-import { eq, asc, sql } from "drizzle-orm";
+import { eq, asc, sql, type SQL } from "drizzle-orm";
 import { computeWinLossTie } from "./win-loss";
 import { MIN_GAMES_FOR_RANK, COURSES, COURSE_RATINGS, type Tee } from "./constants";
 import { seasonWhereClause } from "./season";
@@ -155,6 +155,11 @@ function median(values: number[]): number {
 export async function getLeaderboardData(
   season: number
 ): Promise<LeaderboardRow[]> {
+  return buildLeaderboard(seasonWhereClause(season));
+}
+
+/** Leaderboard rows over the scores matching `where` (every score when undefined). */
+async function buildLeaderboard(where: SQL | undefined): Promise<LeaderboardRow[]> {
   const allScores = await db
     .select({
       id: scores.id,
@@ -166,7 +171,7 @@ export async function getLeaderboardData(
       createdAt: scores.createdAt,
     })
     .from(scores)
-    .where(seasonWhereClause(season));
+    .where(where);
 
   const allPlayers = await db.select().from(players);
 
@@ -568,6 +573,42 @@ export async function getPlayersWithStats(season: number) {
         hdcpAvg: row?.hdcpAvg ?? 0,
         bestRound: row?.bestRound ?? 0,
         rank: row?.rank ?? null,
+      };
+    })
+    .filter((p) => p.gp > 0);
+}
+
+/**
+ * Every player who has ever played, with career stats over all seasons (rank
+ * uses the same 10-round rule, over all rounds) and the last season they
+ * played, so directory cards can link to that season's profile.
+ */
+export async function getPlayersAllSeasons() {
+  const [leaderboard, allPlayers, lastPlayed] = await Promise.all([
+    buildLeaderboard(undefined),
+    db.select().from(players),
+    db
+      .select({ playerId: scores.playerId, last: sql<string>`MAX(${scores.roundDate})` })
+      .from(scores)
+      .groupBy(scores.playerId),
+  ]);
+  const lastSeason = new Map(lastPlayed.map((r) => [r.playerId, Number(String(r.last).slice(0, 4))]));
+
+  return allPlayers
+    .map((p) => {
+      const row = leaderboard.find((r) => r.playerId === p.id);
+      return {
+        id: p.id,
+        name: p.name,
+        slug: p.slug,
+        isSocial: p.isSocial,
+        photoUrl: p.photoUrl,
+        gp: row?.gp ?? 0,
+        strokeAvg: row?.strokeAvg ?? 0,
+        hdcpAvg: row?.hdcpAvg ?? 0,
+        bestRound: row?.bestRound ?? 0,
+        rank: row?.rank ?? null,
+        lastSeason: lastSeason.get(p.id) ?? null,
       };
     })
     .filter((p) => p.gp > 0);
