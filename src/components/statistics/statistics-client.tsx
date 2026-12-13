@@ -293,7 +293,7 @@ export function StatisticsClient({
       {/* Player profiles, just above the chart */}
       <Link
         href={playersHref}
-        className="group flex items-center gap-3 rounded-card bg-card px-4 py-3 shadow-card transition-shadow hover:shadow-card-hover"
+        className="group flex items-center gap-3 rounded-card border border-primary/20 bg-primary/10 px-4 py-3 shadow-card transition-[background-color,box-shadow] hover:bg-primary/15 hover:shadow-card-hover"
       >
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
           <Users className="h-5 w-5" aria-hidden="true" />
