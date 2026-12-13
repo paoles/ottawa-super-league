@@ -54,10 +54,7 @@ function HeaderInner() {
     <header className="sticky top-0 z-50 bg-white shadow-[0_1px_0_var(--color-border)]">
       <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4">
         <Link href="/" className="flex items-center gap-2">
-          <img src="/logo-icon-trimmed.png" alt="OSL" className="h-3.5 w-auto md:h-9" />
-          <span className="hidden text-lg font-semibold text-primary sm:inline md:hidden">
-            Ottawa Super League
-          </span>
+          <img src="/logo-icon-trimmed.png" alt="OSL" className="h-8 w-auto sm:h-9" />
         </Link>
 
         {/* Desktop nav — all right-aligned */}
@@ -223,10 +220,7 @@ export function Header() {
       <header className="sticky top-0 z-50 bg-white shadow-[0_1px_0_var(--color-border)]">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4">
           <Link href="/" className="flex items-center gap-2">
-            <img src="/logo-icon-trimmed.png" alt="OSL" className="h-3.5 w-auto md:h-9" />
-            <span className="hidden text-lg font-semibold text-primary sm:inline md:hidden">
-              Ottawa Super League
-            </span>
+            <img src="/logo-icon-trimmed.png" alt="OSL" className="h-8 w-auto sm:h-9" />
           </Link>
         </div>
       </header>
