@@ -54,8 +54,8 @@ export default async function HomePage() {
           <Image
             src="/logo-trimmed.png"
             alt="Ottawa Super League"
-            width={389}
-            height={236}
+            width={780}
+            height={519}
             priority
             className="h-auto w-full"
           />
