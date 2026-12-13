@@ -150,7 +150,7 @@ export function PlayerProfileClient({
     .toUpperCase();
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
+    <div className="mx-auto max-w-5xl px-4 py-8">
       {/* Header */}
       <div className="mb-6 flex items-center gap-4">
         <button
@@ -315,28 +315,31 @@ export function PlayerProfileClient({
 
           <PlayerCareerStats career={careerStats} yearlyAverages={yearlyAverages} className="mb-6" />
 
-          <Panel title="Season Averages by Year" className="mb-6">
-            <YearlyAveragesChart data={yearlyAverages} selectedYear={selectedYear} />
-          </Panel>
+          {/* Season Averages by Year + Top 5, side by side on large screens like the Statistics page */}
+          <div className="mb-6 flex flex-col gap-5 lg:flex-row">
+            <Panel title="Season Averages by Year" className="lg:flex-1">
+              <YearlyAveragesChart data={yearlyAverages} selectedYear={selectedYear} />
+            </Panel>
 
-          <Panel title="Top 5 Best Rounds" className="mb-6">
-            <div className="grid gap-6 sm:grid-cols-2">
-              <TopRoundsTable
-                heading={`${selectedYear}${courseSuffix}`}
-                rows={seasonTopRounds}
-                withYear={false}
-                emptyText="No rounds for this course."
-                showPlayer={false}
-              />
-              <TopRoundsTable
-                heading="All time"
-                rows={allTimeRows}
-                withYear
-                emptyText="No rounds recorded yet."
-                showPlayer={false}
-              />
-            </div>
-          </Panel>
+            <Panel title="Top 5 Best Rounds" className="lg:flex-[2]">
+              <div className="grid gap-6 sm:grid-cols-2">
+                <TopRoundsTable
+                  heading={`${selectedYear}${courseSuffix}`}
+                  rows={seasonTopRounds}
+                  withYear={false}
+                  emptyText="No rounds for this course."
+                  showPlayer={false}
+                />
+                <TopRoundsTable
+                  heading="All time"
+                  rows={allTimeRows}
+                  withYear
+                  emptyText="No rounds recorded yet."
+                  showPlayer={false}
+                />
+              </div>
+            </Panel>
+          </div>
 
           {/* Round History (sortable) */}
           <Card>
