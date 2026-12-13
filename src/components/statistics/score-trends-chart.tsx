@@ -2,9 +2,10 @@
 
 import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
-import { Filter } from "lucide-react";
-import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine } from "recharts";
+import { Filter, Maximize2, X } from "lucide-react";
+import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine, LabelList } from "recharts";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogClose } from "@/components/ui/dialog";
 import { PAR, MIN_GAMES_FOR_RANK } from "@/lib/constants";
 import type { ScoreTrendPoint } from "@/types";
 
@@ -19,6 +20,8 @@ export interface ChartPlayer {
 interface ScoreTrendsChartProps {
   data: ScoreTrendPoint[];
   players: ChartPlayer[];
+  /** Heading of the full-screen view, e.g. "Season History — West". */
+  title: string;
   /** Appended to `/players/{slug}` in profile links, e.g. `?year=2024`. */
   playerHrefSuffix?: string;
 }
@@ -36,11 +39,214 @@ function formatDay(v: string, long = false) {
     : `${d.getMonth() + 1}/${d.getDate()}`;
 }
 
-export function ScoreTrendsChart({ data, players, playerHrefSuffix = "" }: ScoreTrendsChartProps) {
+/** One row per round day: each player's average that day, the league average and its trend. */
+function buildRows(data: ScoreTrendPoint[]) {
+  const dates = [...new Set(data.map((d) => d.date))].sort();
+  const rows: Row[] = dates.map((date) => {
+    const row: Row = { date };
+    const byPlayer = new Map<string, number[]>();
+    for (const d of data) {
+      if (d.date !== date) continue;
+      byPlayer.set(d.slug, [...(byPlayer.get(d.slug) ?? []), d.score]);
+    }
+    const dayAvgs: number[] = [];
+    for (const [slug, scores] of byPlayer) {
+      const avg = Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 10) / 10;
+      row[slug] = avg;
+      dayAvgs.push(avg);
+    }
+    row[LEAGUE_KEY] = Math.round((dayAvgs.reduce((a, b) => a + b, 0) / dayAvgs.length) * 10) / 10;
+    return row;
+  });
+
+  // Least-squares trend through the league average.
+  const n = rows.length;
+  if (n >= 2) {
+    const ys = rows.map((r) => r[LEAGUE_KEY] as number);
+    const mx = (n - 1) / 2;
+    const my = ys.reduce((a, b) => a + b, 0) / n;
+    let sxy = 0;
+    let sxx = 0;
+    ys.forEach((y, i) => {
+      sxy += (i - mx) * (y - my);
+      sxx += (i - mx) ** 2;
+    });
+    const slope = sxy / sxx;
+    rows.forEach((r, i) => {
+      r[TREND_KEY] = Math.round((my + slope * (i - mx)) * 10) / 10;
+    });
+  }
+
+  const scores = data.map((d) => d.score);
+  const lo = Math.min(PAR, ...scores);
+  const hi = Math.max(...scores);
+  const domain: [number, number] = [Math.floor((lo - 1) / 5) * 5, Math.ceil((hi + 1) / 5) * 5];
+  return { rows, domain };
+}
+
+interface PlotProps {
+  rows: Row[];
+  domain: [number, number];
+  visible: ChartPlayer[];
+  focus: Set<string>;
+  /** Players whose scores are written on their points (full screen only). */
+  labelled: Set<string>;
+  labelLeague: boolean;
+  isMobile: boolean;
+  fullScreen: boolean;
+  onSelect: (slug: string) => void;
+  onHover: (slug: string | null) => void;
+}
+
+function Plot({ rows, domain, visible, focus, labelled, labelLeague, isMobile, fullScreen, onSelect, onHover }: PlotProps) {
+  const isFocused = (slug: string) => focus.has(slug);
+  // Faded players first, focused ones on top of them, league average on top of all.
+  const drawOrder = [...visible.filter((p) => !isFocused(p.slug)), ...visible.filter((p) => isFocused(p.slug))];
+  const fadedOpacity = focus.size > 0 ? 0.12 : isMobile ? 0.4 : 0.3;
+  const ticksWanted = fullScreen ? (isMobile ? 7 : 24) : isMobile ? 5 : 10;
+  const tickInterval = Math.max(0, Math.ceil(rows.length / ticksWanted) - 1);
+  const fontSize = isMobile ? 11 : 13;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const showValue = (v: any) => (v === null || v === undefined ? "" : v);
+
+  return (
+    <ResponsiveContainer width="100%" height="100%">
+      <LineChart data={rows} margin={{ left: -8, right: 12, bottom: -8, top: fullScreen ? 20 : 6 }}>
+        <XAxis dataKey="date" tick={{ fontSize }} interval={tickInterval} tickFormatter={(v) => formatDay(v)} />
+        <YAxis
+          domain={domain}
+          ticks={Array.from({ length: (domain[1] - domain[0]) / 5 + 1 }, (_, i) => domain[0] + i * 5)}
+          tick={{ fontSize }}
+          width={30}
+        />
+        <Tooltip
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          content={({ active, payload }: any) => {
+            const row: Row | undefined = payload?.[0]?.payload;
+            if (!active || !row) return null;
+            const played = visible
+              .filter((p) => row[p.slug] !== undefined)
+              .sort((a, b) => (row[a.slug] as number) - (row[b.slug] as number));
+            return (
+              <div className="rounded-md border bg-popover px-3 py-2 text-xs shadow-md">
+                <p className="mb-1 font-medium">{formatDay(row.date as string, true)}</p>
+                <p className="flex justify-between gap-4 font-semibold" style={{ color: LEAGUE_COLOR }}>
+                  <span>League avg</span>
+                  <span>{row[LEAGUE_KEY]}</span>
+                </p>
+                {played.map((p) => (
+                  <p
+                    key={p.slug}
+                    className={`flex items-center justify-between gap-4 ${isFocused(p.slug) ? "font-semibold" : "text-muted-foreground"}`}
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <span className="h-1 w-3 rounded-full" style={{ backgroundColor: p.color }} />
+                      {p.name}
+                    </span>
+                    <span>{row[p.slug]}</span>
+                  </p>
+                ))}
+              </div>
+            );
+          }}
+        />
+        {domain[0] <= PAR && (
+          <ReferenceLine
+            y={PAR}
+            stroke="#aaa"
+            strokeDasharray="3 3"
+            label={{ value: "Par", fontSize: 11, fill: "#888", position: "insideTopRight" }}
+          />
+        )}
+
+        {drawOrder.map((p) => {
+          const on = isFocused(p.slug);
+          const opacity = on ? 1 : fadedOpacity;
+          return (
+            <Line
+              key={p.slug}
+              type="monotone"
+              dataKey={p.slug}
+              name={p.name}
+              stroke={p.color}
+              strokeOpacity={opacity}
+              strokeWidth={on ? 2.75 : 1.5}
+              dot={{ r: on ? 3.5 : 2, fill: p.color, fillOpacity: opacity, strokeWidth: 0 }}
+              activeDot={false}
+              connectNulls
+              isAnimationActive={false}
+              legendType="none"
+              tooltipType="none"
+            >
+              {labelled.has(p.slug) && (
+                <LabelList dataKey={p.slug} position="top" offset={8} fontSize={12} fontWeight={700} fill={p.color} formatter={showValue} />
+              )}
+            </Line>
+          );
+        })}
+        {/* Wide invisible copies of each player line, so a line is easy to tap or click. */}
+        {visible.map((p) => (
+          <Line
+            key={`hit-${p.slug}`}
+            type="monotone"
+            dataKey={p.slug}
+            stroke="transparent"
+            strokeWidth={14}
+            dot={false}
+            activeDot={false}
+            connectNulls
+            isAnimationActive={false}
+            legendType="none"
+            tooltipType="none"
+            style={{ cursor: "pointer" }}
+            onClick={() => onSelect(p.slug)}
+            onMouseEnter={() => onHover(p.slug)}
+            onMouseLeave={() => onHover(null)}
+          />
+        ))}
+
+        {rows.length >= 2 && (
+          <Line
+            type="linear"
+            dataKey={TREND_KEY}
+            stroke={LEAGUE_COLOR}
+            strokeOpacity={0.5}
+            strokeWidth={1.5}
+            strokeDasharray="6 3"
+            dot={false}
+            activeDot={false}
+            isAnimationActive={false}
+            legendType="none"
+            tooltipType="none"
+          />
+        )}
+        <Line
+          type="monotone"
+          dataKey={LEAGUE_KEY}
+          name="League avg"
+          stroke={LEAGUE_COLOR}
+          strokeWidth={isMobile ? 3 : 3.5}
+          dot={{ r: isMobile ? 3 : 3.5, fill: LEAGUE_COLOR, strokeWidth: 0 }}
+          activeDot={{ r: 5 }}
+          connectNulls
+          isAnimationActive={false}
+          legendType="none"
+        >
+          {labelLeague && (
+            <LabelList dataKey={LEAGUE_KEY} position="top" offset={10} fontSize={12} fontWeight={700} fill={LEAGUE_COLOR} formatter={showValue} />
+          )}
+        </Line>
+      </LineChart>
+    </ResponsiveContainer>
+  );
+}
+
+export function ScoreTrendsChart({ data, players, title, playerHrefSuffix = "" }: ScoreTrendsChartProps) {
   const [isMobile, setIsMobile] = useState(false);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [hover, setHover] = useState<string | null>(null);
+  const [fullScreen, setFullScreen] = useState(false);
 
   useEffect(() => {
     const check = () => setIsMobile(window.innerWidth < 640);
@@ -49,58 +255,15 @@ export function ScoreTrendsChart({ data, players, playerHrefSuffix = "" }: Score
     return () => window.removeEventListener("resize", check);
   }, []);
 
-  // One row per round day: each player's average that day, the league average and its trend.
-  const { rows, present, domain } = useMemo(() => {
-    const dates = [...new Set(data.map((d) => d.date))].sort();
-    const rows: Row[] = dates.map((date) => {
-      const row: Row = { date };
-      const byPlayer = new Map<string, number[]>();
-      for (const d of data) {
-        if (d.date !== date) continue;
-        byPlayer.set(d.slug, [...(byPlayer.get(d.slug) ?? []), d.score]);
-      }
-      const dayAvgs: number[] = [];
-      for (const [slug, scores] of byPlayer) {
-        const avg = Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 10) / 10;
-        row[slug] = avg;
-        dayAvgs.push(avg);
-      }
-      row[LEAGUE_KEY] = Math.round((dayAvgs.reduce((a, b) => a + b, 0) / dayAvgs.length) * 10) / 10;
-      return row;
-    });
-
-    // Least-squares trend through the league average.
-    const n = rows.length;
-    if (n >= 2) {
-      const ys = rows.map((r) => r[LEAGUE_KEY] as number);
-      const mx = (n - 1) / 2;
-      const my = ys.reduce((a, b) => a + b, 0) / n;
-      let sxy = 0;
-      let sxx = 0;
-      ys.forEach((y, i) => {
-        sxy += (i - mx) * (y - my);
-        sxx += (i - mx) ** 2;
-      });
-      const slope = sxy / sxx;
-      rows.forEach((r, i) => {
-        r[TREND_KEY] = Math.round((my + slope * (i - mx)) * 10) / 10;
-      });
-    }
-
+  const { rows, domain } = useMemo(() => buildRows(data), [data]);
+  const present = useMemo(() => {
     const inData = new Set(data.map((d) => d.slug));
-    const scores = data.map((d) => d.score);
-    const lo = Math.min(PAR, ...scores);
-    const hi = Math.max(...scores);
-    return {
-      rows,
-      present: players.filter((p) => inData.has(p.slug)),
-      domain: [Math.floor((lo - 1) / 5) * 5, Math.ceil((hi + 1) / 5) * 5] as [number, number],
-    };
+    return players.filter((p) => inData.has(p.slug));
   }, [data, players]);
 
   const visible = present.filter((p) => !hidden.has(p.slug));
   const focus = hover ? new Set([hover]) : selected;
-  const isFocused = (slug: string) => focus.has(slug);
+  const selectedPlayers = present.filter((p) => selected.has(p.slug));
 
   function toggleSelected(slug: string) {
     setSelected((prev) => {
@@ -130,27 +293,19 @@ export function ScoreTrendsChart({ data, players, playerHrefSuffix = "" }: Score
     });
   }
 
-  // Faded players first, focused ones on top of them, league average on top of all.
-  const drawOrder = [...visible.filter((p) => !isFocused(p.slug)), ...visible.filter((p) => isFocused(p.slug))];
-  const fadedOpacity = focus.size > 0 ? 0.12 : isMobile ? 0.4 : 0.3;
-
-  const tickInterval = Math.max(0, Math.ceil(rows.length / (isMobile ? 5 : 10)) - 1);
-  const selectedPlayers = present.filter((p) => selected.has(p.slug));
-
-  return (
-    <div className="flex flex-col gap-3">
-      {/* Key + player filter */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium">
-          <span className="flex items-center gap-1.5">
-            <span className="h-1 w-5 rounded-full" style={{ backgroundColor: LEAGUE_COLOR }} />
-            League avg
-          </span>
-          <span className="flex items-center gap-1.5 text-muted-foreground">
-            <span className="w-5 border-t-2 border-dashed" style={{ borderColor: `${LEAGUE_COLOR}80` }} />
-            Trend
-          </span>
-        </div>
+  const renderToolbar = (inDialog: boolean) => (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium">
+        <span className="flex items-center gap-1.5">
+          <span className="h-1 w-5 rounded-full" style={{ backgroundColor: LEAGUE_COLOR }} />
+          League avg
+        </span>
+        <span className="flex items-center gap-1.5 text-muted-foreground">
+          <span className="w-5 border-t-2 border-dashed" style={{ borderColor: `${LEAGUE_COLOR}80` }} />
+          Trend
+        </span>
+      </div>
+      <div className="flex items-center gap-2">
         <Popover>
           <PopoverTrigger asChild>
             <button className="flex min-h-9 items-center gap-2 rounded-full border px-3.5 text-[13px] font-medium hover:bg-muted">
@@ -194,183 +349,127 @@ export function ScoreTrendsChart({ data, players, playerHrefSuffix = "" }: Score
             </div>
           </PopoverContent>
         </Popover>
-      </div>
-
-      <div className="h-[280px] w-full sm:h-[360px]">
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={rows} margin={{ left: -8, right: 12, bottom: -8, top: 6 }}>
-            <XAxis
-              dataKey="date"
-              tick={{ fontSize: isMobile ? 11 : 13 }}
-              interval={tickInterval}
-              tickFormatter={(v) => formatDay(v)}
-            />
-            <YAxis
-              domain={domain}
-              ticks={Array.from({ length: (domain[1] - domain[0]) / 5 + 1 }, (_, i) => domain[0] + i * 5)}
-              tick={{ fontSize: isMobile ? 11 : 13 }}
-              width={30}
-            />
-            <Tooltip
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              content={({ active, payload }: any) => {
-                const row: Row | undefined = payload?.[0]?.payload;
-                if (!active || !row) return null;
-                const played = visible
-                  .filter((p) => row[p.slug] !== undefined)
-                  .sort((a, b) => (row[a.slug] as number) - (row[b.slug] as number));
-                return (
-                  <div className="rounded-md border bg-popover px-3 py-2 text-xs shadow-md">
-                    <p className="mb-1 font-medium">{formatDay(row.date as string, true)}</p>
-                    <p className="flex justify-between gap-4 font-semibold" style={{ color: LEAGUE_COLOR }}>
-                      <span>League avg</span>
-                      <span>{row[LEAGUE_KEY]}</span>
-                    </p>
-                    {played.map((p) => (
-                      <p
-                        key={p.slug}
-                        className={`flex items-center justify-between gap-4 ${isFocused(p.slug) ? "font-semibold" : "text-muted-foreground"}`}
-                      >
-                        <span className="flex items-center gap-1.5">
-                          <span className="h-1 w-3 rounded-full" style={{ backgroundColor: p.color }} />
-                          {p.name}
-                        </span>
-                        <span>{row[p.slug]}</span>
-                      </p>
-                    ))}
-                  </div>
-                );
-              }}
-            />
-            {domain[0] <= PAR && (
-              <ReferenceLine
-                y={PAR}
-                stroke="#aaa"
-                strokeDasharray="3 3"
-                label={{ value: "Par", fontSize: 11, fill: "#888", position: "insideTopRight" }}
-              />
-            )}
-
-            {drawOrder.map((p) => {
-              const on = isFocused(p.slug);
-              const opacity = on ? 1 : fadedOpacity;
-              return (
-                <Line
-                  key={p.slug}
-                  type="monotone"
-                  dataKey={p.slug}
-                  name={p.name}
-                  stroke={p.color}
-                  strokeOpacity={opacity}
-                  strokeWidth={on ? 2.75 : 1.5}
-                  dot={{ r: on ? 3 : 2, fill: p.color, fillOpacity: opacity, strokeWidth: 0 }}
-                  activeDot={false}
-                  connectNulls
-                  isAnimationActive={false}
-                  legendType="none"
-                  tooltipType="none"
-                />
-              );
-            })}
-            {/* Wide invisible copies of each player line, so a line is easy to tap or click. */}
-            {visible.map((p) => (
-              <Line
-                key={`hit-${p.slug}`}
-                type="monotone"
-                dataKey={p.slug}
-                stroke="transparent"
-                strokeWidth={14}
-                dot={false}
-                activeDot={false}
-                connectNulls
-                isAnimationActive={false}
-                legendType="none"
-                tooltipType="none"
-                style={{ cursor: "pointer" }}
-                onClick={() => toggleSelected(p.slug)}
-                onMouseEnter={() => setHover(p.slug)}
-                onMouseLeave={() => setHover(null)}
-              />
-            ))}
-
-            {rows.length >= 2 && (
-              <Line
-                type="linear"
-                dataKey={TREND_KEY}
-                stroke={LEAGUE_COLOR}
-                strokeOpacity={0.5}
-                strokeWidth={1.5}
-                strokeDasharray="6 3"
-                dot={false}
-                activeDot={false}
-                isAnimationActive={false}
-                legendType="none"
-                tooltipType="none"
-              />
-            )}
-            <Line
-              type="monotone"
-              dataKey={LEAGUE_KEY}
-              name="League avg"
-              stroke={LEAGUE_COLOR}
-              strokeWidth={isMobile ? 3 : 3.5}
-              dot={{ r: isMobile ? 3 : 3.5, fill: LEAGUE_COLOR, strokeWidth: 0 }}
-              activeDot={{ r: 5 }}
-              connectNulls
-              isAnimationActive={false}
-              legendType="none"
-            />
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
-
-      {/* Player key: tap a name (or a line) to highlight it */}
-      <div className="flex flex-wrap gap-1.5">
-        {visible.map((p) => {
-          const on = selected.has(p.slug);
-          return (
+        {inDialog ? (
+          <DialogClose asChild>
             <button
-              key={p.slug}
-              aria-pressed={on}
-              onClick={() => toggleSelected(p.slug)}
-              onMouseEnter={() => setHover(p.slug)}
-              onMouseLeave={() => setHover(null)}
-              onFocus={() => setHover(p.slug)}
-              onBlur={() => setHover(null)}
-              className={`flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors ${
-                on ? "font-semibold text-foreground" : "border-transparent text-muted-foreground hover:bg-muted"
-              }`}
-              style={on ? { borderColor: p.color, backgroundColor: `${p.color}14` } : undefined}
+              className="flex h-9 w-9 items-center justify-center rounded-full border hover:bg-muted"
+              aria-label="Exit full screen"
             >
-              <span className="h-1 w-3.5 rounded-full" style={{ backgroundColor: p.color }} />
-              {p.name}
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
-          );
-        })}
-        {visible.length === 0 && (
-          <p className="text-xs text-muted-foreground">No players shown. Use Players to pick some.</p>
+          </DialogClose>
+        ) : (
+          <button
+            onClick={() => setFullScreen(true)}
+            className="flex h-9 w-9 items-center justify-center rounded-full border hover:bg-muted"
+            aria-label="Full screen"
+            title="Full screen"
+          >
+            <Maximize2 className="h-4 w-4" aria-hidden="true" />
+          </button>
         )}
       </div>
-
-      {selectedPlayers.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t pt-2.5 text-xs">
-          <span className="text-muted-foreground">View profile:</span>
-          {selectedPlayers.map((p) => (
-            <Link
-              key={p.slug}
-              href={`/players/${p.slug}${playerHrefSuffix}`}
-              className="font-medium text-primary hover:underline"
-            >
-              {p.name} &rarr;
-            </Link>
-          ))}
-          <button onClick={() => setSelected(new Set())} className="ml-auto text-muted-foreground hover:text-foreground hover:underline">
-            Clear
-          </button>
-        </div>
-      ) : (
-        <p className="text-xs text-muted-foreground">Tap a name or a line to highlight a player.</p>
-      )}
     </div>
+  );
+
+  const playerKey = (
+    <div className="flex flex-wrap gap-1.5">
+      {visible.map((p) => {
+        const on = selected.has(p.slug);
+        return (
+          <button
+            key={p.slug}
+            aria-pressed={on}
+            onClick={() => toggleSelected(p.slug)}
+            onMouseEnter={() => setHover(p.slug)}
+            onMouseLeave={() => setHover(null)}
+            onFocus={() => setHover(p.slug)}
+            onBlur={() => setHover(null)}
+            className={`flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors ${
+              on ? "font-semibold text-foreground" : "border-transparent text-muted-foreground hover:bg-muted"
+            }`}
+            style={on ? { borderColor: p.color, backgroundColor: `${p.color}14` } : undefined}
+          >
+            <span className="h-1 w-3.5 rounded-full" style={{ backgroundColor: p.color }} />
+            {p.name}
+          </button>
+        );
+      })}
+      {visible.length === 0 && <p className="text-xs text-muted-foreground">No players shown. Use Players to pick some.</p>}
+    </div>
+  );
+
+  const renderSelectionBar = (inDialog: boolean) =>
+    selectedPlayers.length > 0 ? (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t pt-2.5 text-xs">
+        <span className="text-muted-foreground">View profile:</span>
+        {selectedPlayers.map((p) => (
+          <Link key={p.slug} href={`/players/${p.slug}${playerHrefSuffix}`} className="font-medium text-primary hover:underline">
+            {p.name} &rarr;
+          </Link>
+        ))}
+        <button onClick={() => setSelected(new Set())} className="ml-auto text-muted-foreground hover:text-foreground hover:underline">
+          Clear
+        </button>
+      </div>
+    ) : (
+      <p className="text-xs text-muted-foreground">
+        {inDialog
+          ? "Tap a name or a line to show that player's scores. With nobody selected, the league average is labelled."
+          : "Tap a name or a line to highlight a player."}
+      </p>
+    );
+
+  const plotProps = {
+    rows,
+    domain,
+    visible,
+    focus,
+    isMobile,
+    onSelect: toggleSelected,
+    onHover: setHover,
+  };
+
+  return (
+    <>
+      <div className="flex flex-col gap-3">
+        {renderToolbar(false)}
+        <div className="h-[300px] w-full sm:h-[420px]">
+          <Plot {...plotProps} labelled={new Set()} labelLeague={false} fullScreen={false} />
+        </div>
+        {playerKey}
+        {renderSelectionBar(false)}
+      </div>
+
+      <Dialog open={fullScreen} onOpenChange={setFullScreen}>
+        <DialogContent
+          showCloseButton={false}
+          className="top-0 left-0 flex h-[100dvh] w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-3 rounded-none border-0 p-4 sm:max-w-none sm:p-6"
+        >
+          <DialogTitle className="text-lg font-medium">{title}</DialogTitle>
+          <DialogDescription className="sr-only">
+            Season history chart. Select players to see their score on each round day.
+          </DialogDescription>
+          {fullScreen && (
+            <>
+              {renderToolbar(true)}
+              <p className="hidden text-xs text-muted-foreground portrait:block sm:portrait:hidden">
+                Turn your phone sideways for more room.
+              </p>
+              <div className="min-h-0 w-full flex-1">
+                <Plot
+                  {...plotProps}
+                  labelled={selected}
+                  labelLeague={selected.size === 0}
+                  fullScreen
+                />
+              </div>
+              <div className="max-h-28 overflow-y-auto">{playerKey}</div>
+              {renderSelectionBar(true)}
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

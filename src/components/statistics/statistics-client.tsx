@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
+import { ChevronRight, Users } from "lucide-react";
 import { ScoreTrendsChart, type ChartPlayer } from "./score-trends-chart";
 import { SeasonRecords } from "./season-records";
 import { YearlyAveragesChart } from "@/components/charts/yearly-averages-chart";
@@ -228,9 +229,25 @@ export function StatisticsClient({
   );
 
   const courseSuffix = selectedCourse !== "All" ? ` · ${selectedCourse}` : "";
+  const historyTitle = `Season History${selectedCourse !== "All" ? ` — ${selectedCourse}` : ""}`;
 
   return (
     <div className="flex flex-col gap-5">
+      {/* Player profiles, first thing on the page */}
+      <Link
+        href={playersHref}
+        className="group flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 transition-colors hover:bg-primary/10"
+      >
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+          <Users className="h-5 w-5" aria-hidden="true" />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-sm font-semibold text-primary">Player Profiles</span>
+          <span className="text-xs text-muted-foreground">Each player&apos;s stats, charts and round history</span>
+        </span>
+        <ChevronRight className="h-5 w-5 shrink-0 text-primary transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+      </Link>
+
       {/* Course filter pills */}
       <div className="flex gap-1.5">
         {["All", ...COURSES].map((course) => (
@@ -276,21 +293,25 @@ export function StatisticsClient({
         </div>
       )}
 
-      {/* Season History + Season Records */}
+      {/* Season History gets a full-width row of its own; Season Records sits on the next row. */}
       {summaryStats && (
-        <div className="flex flex-col gap-5 lg:flex-row">
-          <Panel title={`Season History${selectedCourse !== "All" ? ` — ${selectedCourse}` : ""}`} className="lg:flex-[2]">
-            <ScoreTrendsChart data={filteredTrends} players={chartPlayers} playerHrefSuffix={playerHrefSuffix} />
-          </Panel>
-          <SeasonRecords
-            className="lg:flex-1"
-            playersHref={playersHref}
-            records={seasonRecords}
-            title={`Season Records${courseSuffix}`}
-            minRounds={minRecordRounds}
+        <Panel title={historyTitle}>
+          <ScoreTrendsChart
+            data={filteredTrends}
+            players={chartPlayers}
+            title={historyTitle}
             playerHrefSuffix={playerHrefSuffix}
           />
-        </div>
+        </Panel>
+      )}
+      {summaryStats && (
+        <SeasonRecords
+          playersHref={playersHref}
+          records={seasonRecords}
+          title={`Season Records${courseSuffix}`}
+          minRounds={minRecordRounds}
+          playerHrefSuffix={playerHrefSuffix}
+        />
       )}
 
       {/* Course Breakdown + Score Distribution */}
